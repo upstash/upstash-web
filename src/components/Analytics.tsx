@@ -2,6 +2,7 @@
 
 import { AFFILIATE_CODE } from "@/hooks/use-affiliate-code-session-storage";
 import { trackEvent } from "@/lib/analytics";
+import { addEntrySource, recordEntrySource } from "@/lib/console-source";
 import { Analytics as VercelAnalytics } from "@vercel/analytics/next";
 import { useEffect } from "react";
 
@@ -43,22 +44,28 @@ function trackAnchor(anchor: HTMLAnchorElement) {
   });
 }
 
-// Append the affiliate code to console links before navigation
-function appendAffiliateCode(anchor: HTMLAnchorElement) {
-  if (!anchor.href.includes("console.upstash.com")) {
+// Add the affiliate code and the visit's source to console links before navigation
+function decorateConsoleLink(anchor: HTMLAnchorElement) {
+  let url: URL;
+  try {
+    url = new URL(anchor.href);
+  } catch {
+    return;
+  }
+  if (url.hostname !== "console.upstash.com") {
     return;
   }
   try {
     const affiliateCode = sessionStorage.getItem(AFFILIATE_CODE);
-    if (affiliateCode) {
-      const url = new URL(anchor.href);
-      if (!url.searchParams.has(AFFILIATE_CODE)) {
-        url.searchParams.set(AFFILIATE_CODE, affiliateCode);
-        anchor.href = url.toString();
-      }
+    if (affiliateCode && !url.searchParams.has(AFFILIATE_CODE)) {
+      url.searchParams.set(AFFILIATE_CODE, affiliateCode);
     }
   } catch {
-    // sessionStorage unavailable or invalid href
+    // sessionStorage unavailable
+  }
+  addEntrySource(url);
+  if (url.href !== anchor.href) {
+    anchor.href = url.href;
   }
 }
 
@@ -68,7 +75,7 @@ function onDocumentClick(event: MouseEvent) {
     return;
   }
   trackAnchor(anchor);
-  appendAffiliateCode(anchor);
+  decorateConsoleLink(anchor);
 }
 
 // Middle clicks fire auxclick, not click. Track them too since they
@@ -85,16 +92,17 @@ function onDocumentAuxClick(event: MouseEvent) {
 }
 
 // Rewrite the href before any navigation can start, so middle clicks and
-// right click > "Open in new tab" also carry the affiliate code.
+// right click > "Open in new tab" also carry the affiliate code and source.
 function onDocumentPointerDown(event: PointerEvent) {
   const anchor = findAnchor(event);
   if (anchor) {
-    appendAffiliateCode(anchor);
+    decorateConsoleLink(anchor);
   }
 }
 
 export default function Analytics() {
   useEffect(() => {
+    recordEntrySource();
     document.addEventListener("click", onDocumentClick, true);
     document.addEventListener("auxclick", onDocumentAuxClick, true);
     document.addEventListener("pointerdown", onDocumentPointerDown, true);
