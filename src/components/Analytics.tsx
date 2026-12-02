@@ -29,7 +29,10 @@ function findAnchor(event: Event): HTMLAnchorElement | null {
 }
 
 function trackAnchor(anchor: HTMLAnchorElement) {
-  const href = anchor.getAttribute("href") ?? "";
+  // The link as written, not as decorateConsoleLink rewrote it on pointerdown:
+  // the added source params differ per visitor and would split the report.
+  const href =
+    anchor.dataset.originalHref ?? anchor.getAttribute("href") ?? "";
   const product = anchor
     .closest("[data-product]")
     ?.getAttribute("data-product");
@@ -65,6 +68,7 @@ function decorateConsoleLink(anchor: HTMLAnchorElement) {
   }
   addEntrySource(url);
   if (url.href !== anchor.href) {
+    anchor.dataset.originalHref ??= anchor.getAttribute("href") ?? "";
     anchor.href = url.href;
   }
 }
