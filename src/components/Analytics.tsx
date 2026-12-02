@@ -55,7 +55,9 @@ function trackAnchor(anchor: HTMLAnchorElement) {
 function decorateConsoleLink(anchor: HTMLAnchorElement) {
   let url: URL;
   try {
-    url = new URL(anchor.href);
+    // From the link as written each time, so a source that has since expired
+    // is not left on a link decorated earlier.
+    url = new URL(anchor.dataset.originalHref ?? anchor.href, window.location.href);
   } catch {
     return;
   }
