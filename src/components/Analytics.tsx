@@ -2,7 +2,11 @@
 
 import { AFFILIATE_CODE } from "@/hooks/use-affiliate-code-session-storage";
 import { trackEvent } from "@/lib/analytics";
-import { addEntrySource, recordEntrySource } from "@/lib/console-source";
+import {
+  addEntrySource,
+  recordEntrySource,
+  touchEntrySource,
+} from "@/lib/console-source";
 import { Analytics as VercelAnalytics } from "@vercel/analytics/next";
 import { useEffect } from "react";
 
@@ -74,6 +78,7 @@ function decorateConsoleLink(anchor: HTMLAnchorElement) {
 }
 
 function onDocumentClick(event: MouseEvent) {
+  touchEntrySource();
   const anchor = findAnchor(event);
   if (!anchor) {
     return;

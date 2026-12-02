@@ -15,17 +15,34 @@ const UTM_PARAMETER = /^utm_(?:source|medium|campaign|id)$/;
 /** GA4's page_referrer limit. */
 const MAX_REFERRER_LENGTH = 420;
 
-type EntrySource = { referrer?: string; utm: [string, string][] };
+/** GA4's session timeout: a visit idle longer than this is a new, direct one. */
+const ENTRY_TTL_MS = 30 * 60 * 1000;
+
+type EntrySource = { referrer?: string; utm: [string, string][]; at: number };
+
+function readEntry(): EntrySource | undefined {
+  const entry = JSON.parse(
+    sessionStorage.getItem(ENTRY_KEY) ?? "null",
+  ) as EntrySource | null;
+  if (!entry || typeof entry.at !== "number") {
+    return undefined;
+  }
+  return Date.now() - entry.at < ENTRY_TTL_MS ? entry : undefined;
+}
 
 const isUpstashHost = (host: string) =>
   host === "upstash.com" || host.endsWith(".upstash.com");
 
-/** Remembers this page load's source when it came from outside upstash.com. */
+/**
+ * Remembers this page load's source when it came from outside upstash.com.
+ * Any other page load or link click keeps a live entry fresh, as activity
+ * keeps a GA session going.
+ */
 export function recordEntrySource() {
   try {
-    const utm = Array.from(new URLSearchParams(window.location.search).entries()).filter(
-      ([key, value]) => UTM_PARAMETER.test(key) && value,
-    );
+    const utm = Array.from(
+      new URLSearchParams(window.location.search).entries(),
+    ).filter(([key, value]) => UTM_PARAMETER.test(key) && value);
     let referrer: string | undefined;
     if (document.referrer) {
       const url = new URL(document.referrer);
@@ -35,21 +52,35 @@ export function recordEntrySource() {
       }
     }
     if (!referrer && utm.length === 0) {
+      touchEntrySource();
       return;
     }
-    const entry: EntrySource = { referrer, utm };
+    const entry: EntrySource = { referrer, utm, at: Date.now() };
     sessionStorage.setItem(ENTRY_KEY, JSON.stringify(entry));
   } catch {
     // Storage blocked or a malformed referrer: the console link goes out as is.
   }
 }
 
+/** Marks the visit as still active. */
+export function touchEntrySource() {
+  try {
+    const entry = readEntry();
+    if (entry) {
+      sessionStorage.setItem(
+        ENTRY_KEY,
+        JSON.stringify({ ...entry, at: Date.now() }),
+      );
+    }
+  } catch {
+    // Storage blocked: nothing to keep fresh.
+  }
+}
+
 /** Adds the remembered source to a console link that has none of its own. */
 export function addEntrySource(url: URL) {
   try {
-    const entry = JSON.parse(
-      sessionStorage.getItem(ENTRY_KEY) ?? "null",
-    ) as EntrySource | null;
+    const entry = readEntry();
     if (!entry) {
       return;
     }
