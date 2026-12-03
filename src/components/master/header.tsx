@@ -4,6 +4,7 @@ import Button from "@/components/button";
 import Container from "@/components/container";
 import { Logo } from "@/components/logo";
 import { useGetAffiliateCodeFromApi } from "@/hooks/use-affiliate-code";
+import { useConsoleSignedIn } from "@/hooks/use-console-signed-in";
 import cx from "@/utils/cx";
 import { useMotionValueEvent, useScroll } from "framer-motion";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import NewNavigation from "./new-nav";
 export default function Header({ className, ...props }: HTMLProps<any>) {
   const segment = useSelectedLayoutSegment();
   const { affiliateCode } = useGetAffiliateCodeFromApi();
+  const signedIn = useConsoleSignedIn();
   const [fix, setFix] = useState(false);
   const { scrollY } = useScroll();
 
@@ -60,7 +62,7 @@ export default function Header({ className, ...props }: HTMLProps<any>) {
                     : "https://console.upstash.com"
                 }
               >
-                Login
+                {signedIn ? "Dashboard" : "Login"}
               </a>
             </Button>
           </div>

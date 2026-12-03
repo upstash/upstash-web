@@ -1,5 +1,6 @@
 import Button from "@/components/button";
 import { useGetAffiliateCodeFromApi } from "@/hooks/use-affiliate-code";
+import { useConsoleSignedIn } from "@/hooks/use-console-signed-in";
 import cx from "@/utils/cx";
 import { allJobs } from "@content";
 import Link, { LinkProps } from "next/link";
@@ -9,6 +10,7 @@ const jobLength = allJobs.filter((o) => !o.draft).length;
 
 export default function NavMobile({ hidden }: HTMLProps<HTMLDivElement> & {}) {
   const { affiliateCode } = useGetAffiliateCodeFromApi();
+  const signedIn = useConsoleSignedIn();
 
   return (
     <nav
@@ -39,7 +41,7 @@ export default function NavMobile({ hidden }: HTMLProps<HTMLDivElement> & {}) {
               : "https://console.upstash.com"
           }
         >
-          Login
+          {signedIn ? "Dashboard" : "Login"}
         </a>
       </Button>
     </nav>
