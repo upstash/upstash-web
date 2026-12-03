@@ -232,8 +232,9 @@ export const authors: Record<
   },
   pau_kraft: {
     name: "Pau Kraft",
-    title: "Software Engineer @TeampilotAI (Guest Author)",
-    image: "pau_kraft.png",
+    title: "Founder of AI Inbx (Guest Author)",
+    twitter: "paukraft",
+    image: "pau_kraft.jpg",
   },
   jaydeep: {
     name: "Jaydeep Das",
