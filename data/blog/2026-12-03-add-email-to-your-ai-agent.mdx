@@ -12,14 +12,14 @@ An agent that works over email needs somewhere to keep that email. It has to rea
 
 The code is TypeScript, and a full implementation you can copy from is [on GitHub](https://github.com/aiinbx/aiinbx-x-upstash-email-agent-starter).
 
-```
-email ──▶ AI Inbx ──webhook──▶ Upstash Workflow
-                                 ├─ attachment files ──▶ Blob
-                                 ├─ email and attachment text ──▶ Vector
-                                 ├─ emails and threads ──▶ Redis
-                                 └─ your agent, with email tools
-                                          │ reply
-email ◀── AI Inbx ◀───────────────────────┘
+```text
+email --> AI Inbx --webhook--> Upstash Workflow
+                                 |-- attachment files --> Blob
+                                 |-- email and attachment text --> Vector
+                                 |-- emails and threads --> Redis
+                                 `-- your agent, with email tools
+                                          | reply
+email <-- AI Inbx <-----------------------'
 ```
 
 ## Setup
@@ -130,12 +130,12 @@ In a relational database this would be two tables, `emails` and `threads`, and t
 
 Redis has no `ORDER BY`, so any order we want to read in has to be built when we write. That is what a sorted set is for. It is a collection of ids where each id has a number as its score, and Redis keeps the ids sorted by that number. If the score is a timestamp, a sorted set does what an index on a date column does in SQL.
 
-```
-email:{id}                         the email as JSON, like a row fetched by primary key
-thread:{threadId}                  a hash, like a row with the fields subject, status, note
-inbox:{address}                    sorted set of thread ids, score = time of last activity
-inbox:{address}:thread:{threadId}  sorted set of email ids, score = time of the email
-```
+| Key                                 | What it holds                                            |
+| ----------------------------------- | -------------------------------------------------------- |
+| `email:{id}`                        | The email as JSON, like a row fetched by primary key     |
+| `thread:{threadId}`                 | A hash, like a row with the fields subject, status, note |
+| `inbox:{address}`                   | Sorted set of thread ids, score = time of last activity  |
+| `inbox:{address}:thread:{threadId}` | Sorted set of email ids, score = time of the email       |
 
 When we store an email, we write all four keys in one transaction:
 
