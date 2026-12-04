@@ -63,7 +63,7 @@ We compared Context7 with what an agent does without it: download the package fr
 
 ### One search
 
-We looked for one fact in three libraries, once with a local grep and once with one grep-code call. Each fact lives in the code, not in the docs.
+We looked for one fact in three libraries, once with a local grep and once with one grep-code call.
 
 | Question | Package size | Local grep returns | Context7 grep-code returns |
 | --- | --- | --- | --- |
@@ -115,7 +115,7 @@ if (ms != null && !Number.isNaN(ms) && 0 <= ms &&
 return exponentialBackoffDelay;
 ```
 
-**The answer: no.** A `Retry-After` over 60 seconds is ignored. With `Retry-After: 120`:
+**The answer: no.** With the default settings, the SDK ignores a `Retry-After` of 60 seconds or more. It would only use a longer one if its own delay were even longer, and with the defaults it never is. With `Retry-After: 120`:
 
 1. The first call fails with `429`.
 2. The SDK waits 2 seconds and retries. Still `429`.
