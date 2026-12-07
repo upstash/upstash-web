@@ -11,6 +11,10 @@ We'll keep all sensitive tokens on the server, while each photo will be uploaded
 
 ![](https://cdn.bydefault.so/image-xxmBhx6vlbCb2ZtUoMVwC.png)
 
+<Note>
+  Upstash now ships [`@upstash/react-dropzone`](https://upstash.com/blog/react-drag-and-drop-file-upload), which handles the drop zone, refused files and the upload state of every file in one hook. This tutorial connects react-dropzone to `useUpload` by hand, which is still a good way to see how the pieces fit together.
+</Note>
+
 ## What should you use for file uploads in a React app?
 
 Most React apps work well with a headless dropzone like react-dropzone for the UI and object storage that accepts uploads straight from the browser. A small server route sits between them and approves each upload, so the storage key never reaches the client.
@@ -235,7 +239,7 @@ The following are handled by the client automatically:
 - **Expired signatures.** If the storage service returns a 403 response, the client will request new URLs from our route and continue the upload.
 - **Reloads.** For multipart uploads, the client stores progress in `localStorage`. If the guest selects the same file again, the upload will resume. This is on a best-effort basis and does not work in private browsing tabs.
 
-CORS failures, where the request fails before any bytes are sent, are retried only three times. Retrying will not fix CORS, and the error message will indicate this.
+CORS failures, where the request fails before any bytes are sent, are retried only three times. Retrying will not fix CORS, and the error explains why.
 
 The following must be handled on your side:
 

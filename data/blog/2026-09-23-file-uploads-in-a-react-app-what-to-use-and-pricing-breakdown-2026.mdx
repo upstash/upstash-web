@@ -107,29 +107,31 @@ A React upload UI needs a progress bar, a drop zone, file type and size checks, 
 | Piece | What it needs | Upstash Blob | Raw S3 or R2 |
 | --- | --- | --- | --- |
 | Progress | Bytes sent, a status, pause and cancel | `useUpload` returns percent, status, and pause, resume, cancel, retry | You track upload progress yourself |
-| Drag and drop | A drop target that hands over a `File` | Pair the hook with react-dropzone | Same, react-dropzone |
+| Drag and drop | A drop target that hands over a `File` | `@upstash/react-dropzone`, built on `useUpload` | react-dropzone, plus your own upload code |
 | Type and size checks | Checks in the browser and again on the server | Declared once on the server, the picker follows | You write both sides |
 | Large files | Parts, retries, resume | Automatic past 16 MB | You build multipart or use a library like Uppy |
 
-For drag and drop, [react-dropzone](https://www.npmjs.com/package/react-dropzone) works with any backend. It gives you the dropped file, and you pass it to the same `start` function from the upload hook:
+For drag and drop, [`@upstash/react-dropzone`](https://upstash.com/blog/react-drag-and-drop-file-upload) wraps `useUpload` in a drop zone with the same prop getters as [react-dropzone](https://www.npmjs.com/package/react-dropzone). It reads the route's limits, refuses files that break them on the drop, and returns every dropped file with its progress and errors:
 
 ```tsx
 // app/drop-zone.tsx
 "use client";
 
-import { useDropzone } from "react-dropzone";
-import { useUpload } from "@/lib/upload-hooks";
+import { useDropzone } from "@upstash/react-dropzone";
 
 export default function DropZone() {
-  const { start, upload } = useUpload();
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop: ([file]) => start({ file }),
-  });
+  const { getRootProps, getInputProps, isDragActive, uploads } = useDropzone("/api/upload");
   return (
     <div {...getRootProps()}>
       <input {...getInputProps()} />
-      <p>{isDragActive ? "Drop it" : "Drop a file here"}</p>
-      {upload && <progress value={upload.percent} max={100} />}
+      <p>{isDragActive ? "Drop it" : "Drop files here"}</p>
+      {uploads.map((upload) => (
+        <div key={upload.id}>
+          {upload.file.name}
+          {upload.pending && <progress value={upload.percent} max={100} />}
+          {upload.status === "error" && <p>{upload.error.message}</p>}
+        </div>
+      ))}
     </div>
   );
 }
