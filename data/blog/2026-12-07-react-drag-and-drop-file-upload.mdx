@@ -1,0 +1,200 @@
+---
+authors: [yusuf]
+slug: react-drag-and-drop-file-upload
+tags: [blob]
+title: React Drag and Drop File Upload in Two Files with @upstash/react-dropzone
+description: "Add React drag and drop file upload in two files: @upstash/react-dropzone gives you progress, previews and errors, and files go straight from the browser to Upstash Blob."
+---
+
+Adding drag and drop file upload to a React app sounds like one component, but it usually means wiring four things yourself:
+
+- a drop zone that hands you `File` objects
+- a server route that approves (signs) each upload
+- progress and error state for every file
+- the same size and type limits, kept in sync on the client and the server
+
+`@upstash/react-dropzone` does all four with two files: an upload route from `@upstash/blob`, and a page that calls one `useDropzone` hook for progress, previews and errors, while files go straight from the browser to Upstash Blob. Version 0.1.0 is on npm under the MIT license. The demo app in this post is an 18-line route and a 41-line page, styled with plain CSS.
+
+![Three images dragged onto the dropzone upload side by side with progress bars, then each file name turns into a link to the stored image, and a dropped text file is refused with a red error message](https://cdn.bydefault.so/pow0s2creNTtQhueaAhvd.gif)
+
+## What does @upstash/react-dropzone do?
+
+`@upstash/react-dropzone` is a React hook for a drop zone that uploads every dropped file to Upstash Blob. It shares its prop-getter API (`getRootProps`, `getInputProps`, `open`, and the drag and focus flags like `isDragActive`) with the popular `react-dropzone` library, a separate project that Upstash did not make.
+
+But where `react-dropzone` gives you a `File[]`, `@upstash/react-dropzone` returns a live list of `uploads` where each record contains:
+
+- status and percent
+- `preview` URL for images
+- `error` in case of failure
+- stored blob (`blob.url`, `blob.path`) when uploaded
+
+The hook is headless, so the markup and styles are yours. Install it next to the Blob SDK:
+
+```bash
+npm install @upstash/react-dropzone @upstash/blob
+```
+
+## The file upload route: an upload handler in 18 lines
+
+To add drag and drop file uploads to a Next.js app with `@upstash/react-dropzone`, you write two files. The first is the upload route, in `app/api/upload/route.ts`:
+
+```ts
+import { uniquePath, uploadHandler } from '@upstash/blob';
+
+// Signs each upload, so the browser sends the file straight to the bucket in UPSTASH_BLOB_TOKEN.
+const uploads = uploadHandler({
+  // The dropzone reads these limits from this route, so the page never repeats them.
+  constraints: {
+    maxSize: '4mb',
+    contentTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+  },
+
+  // This demo has no users and no database. A real app checks the user here and refuses with
+  // `throw new BlobError('unauthorized')` when there is none.
+  onBeforeUpload: ({ file }) => {
+    return { path: uniquePath(`demo/${file.name}`) };
+  },
+});
+
+export const { GET, POST } = uploads;
+```
+
+The last line, `export const { GET, POST } = uploads`, turns the handler into the Next.js route. The handler's options do two jobs:
+
+- `constraints`: the size and type limits for this route. The route serves them on its `GET`, so the dropzone reads them instead of the page repeating them, and the route still checks every file against them before approving the upload.
+- `onBeforeUpload`: picks where each file goes. `uniquePath` adds a short random suffix, so two people uploading the same file name don't overwrite each other: the path becomes something like `demo/mountain-lake-MSwvSfY2.jpg`. This is also where a real app checks the user and throws `new BlobError('unauthorized')` (imported from `@upstash/blob`) when there is none.
+
+The file never passes through your server: once the route approves the upload, the browser sends it straight to the Upstash Blob bucket.
+
+## The React page: a drag and drop zone with progress, previews and errors
+
+The page is one client component in `app/page.tsx`:
+
+```tsx
+'use client';
+import { useDropzone } from '@upstash/react-dropzone';
+
+export default function Page() {
+  const { getRootProps, getInputProps, isDragActive, isDragReject, uploads } = useDropzone('/api/upload');
+
+  return (
+    <main>
+      <h1>Drop images, get URLs</h1>
+
+      <div
+        {...getRootProps({
+          role: 'button',
+          'aria-label': 'Drop images here, or click to pick',
+          className: 'dropzone',
+          'data-drag': isDragReject ? 'reject' : isDragActive ? 'accept' : undefined,
+        })}
+      >
+        <input {...getInputProps()} />
+        Drop images here, or click to pick
+      </div>
+
+      <ul aria-live="polite">
+        {uploads.map((upload) => {
+          // The local preview while it uploads, then the image from its public URL in the bucket.
+          const thumbnail = upload.status === 'done' ? upload.blob.url : upload.pending ? upload.preview : undefined;
+          return (
+            <li key={upload.id}>
+              {thumbnail && <img src={thumbnail} alt="" />}
+              <div>
+                {upload.status === 'done' ? <a href={upload.blob.url} target="_blank">{upload.file.name}</a> : upload.file.name}
+                {upload.pending && <progress value={upload.percent} max={100} aria-label={upload.file.name} />}
+                {upload.status === 'error' && <p className="error">{upload.error.message}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+}
+```
+
+The styling lives in `app/globals.css` as plain CSS, no Tailwind, so the page is mostly the hook. The parts that matter:
+
+- `useDropzone('/api/upload')` links the page to the route by passing its URL.
+- `isDragActive` and `isDragReject` set a `data-drag` attribute, and while a file is dragged over the zone the CSS turns the zone solid green with a light green tint for files the route takes, and keeps it dashed but red with a light red tint for files it refuses. Once the route's limits have loaded, `isDragReject` is true when the route would not take that file type.
+- Each `upload` shows its local `preview` while it uploads, then the stored image from `upload.blob.url`, with the file name linking to it.
+- `upload.percent` drives a native `<progress>` bar.
+- A refused file shows `upload.error.message` on its own line under the file name. A text file dropped on this zone is refused on the drop, never uploaded, and shows "text/plain is not allowed (allowed: image/png, image/jpeg, image/webp, image/gif)".
+
+## What does @upstash/react-dropzone handle for you?
+
+`@upstash/react-dropzone` handles these out of the box:
+
+- Several files upload in parallel, 3 at a time by default (`concurrency` changes it), and the rest wait in a queue.
+- Large files (over 16 MB by default) upload in parts.
+- Multipart uploads can pause and resume, and every upload has `cancel()` and `retry()`.
+- Image previews are object URLs, cleaned up when the record is cleared or the component unmounts.
+- Empty files are always refused on the drop. Once the route's limits have loaded, so are files that break them (wrong type, too large), before any upload starts. The route checks every file again either way.
+- Options for real apps: `maxFiles`, `multiple: false`, a custom `validator`, `fullPage: true` for a whole-window drop target, `autoUpload: false` to upload on submit, and `onChange` to back a form field.
+- Paste, folder drops and keyboard activation work as they do in `react-dropzone`.
+
+## How do you switch from react-dropzone to @upstash/react-dropzone?
+
+To move from `react-dropzone` to `@upstash/react-dropzone`, replace your signing endpoint with the upload route above, swap the import and delete your upload code.
+
+`accept` and `maxSize` leave the client: the route's `constraints` are the limits, and the hook applies them to the drop, the file picker's `accept` and, for types, the drag state. Any other check, like a minimum size, goes in a `validator`.
+
+`acceptedFiles` and `fileRejections` become one array, `uploads`, in drop order. A refused file is a record with `status: 'error'`.
+
+Here is the change:
+
+```diff
+- import { useDropzone } from 'react-dropzone';
++ import { useDropzone } from '@upstash/react-dropzone';
+
+- const [files, setFiles] = useState([]);
+- const onDrop = useCallback(async (accepted) => {
+-   for (const file of accepted) {
+-     const { url } = await fetch('/api/sign', { method: 'POST', body: file.name }).then((r) => r.json());
+-     await fetch(url, { method: 'PUT', body: file });
+-   }
+- }, []);
+- const { getRootProps, getInputProps, isDragActive, acceptedFiles, fileRejections } = useDropzone({
+-   onDrop,
+-   accept: { 'image/*': [] },
+-   maxSize: 20_000_000,
+- });
++ const { getRootProps, getInputProps, isDragActive, uploads } = useDropzone('/api/upload');
+```
+
+Our earlier post builds [a multi-file drag and drop uploader with react-dropzone and `useUpload`](https://upstash.com/blog/react-file-upload-a-multi-file-drag-and-drop-uploader-with-upstash-blob) in a Vite and Hono app, connecting react-dropzone to `useUpload` by hand. `@upstash/react-dropzone` removes that wiring.
+
+## How do you run the React drag and drop upload demo?
+
+You need an Upstash account and the Upstash CLI (`npm i -g upstash`, then `upstash login`). Clone the repo, create a bucket, install and start the app:
+
+```bash
+git clone https://github.com/upstash/react-dropzone-demo
+cd react-dropzone-demo
+upstash blob create --name react-dropzone-demo --visibility public --write-env .env.local
+pnpm i
+pnpm dev
+```
+
+`upstash blob create` makes a public Upstash Blob bucket and writes its token to `.env.local` as `UPSTASH_BLOB_TOKEN`, the one variable the app reads. Open http://localhost:3000 and drop some images.
+
+The demo has no sign-in, so check the user in `onBeforeUpload` before you deploy a copy. In a real app, move the handler into its own module (say `lib/uploads.ts`), export it, and re-export its `GET` and `POST` from the route file. Then bind the hook to its type once with `dropzoneHooks<typeof uploads>()`, using `import type` so no server code reaches the browser. The bound `useDropzone()` calls `/api/upload` by default, and `upload.blob.data` is typed from what `onUploadComplete` returns. That callback is also where you save each upload to your database. The [`@upstash/react-dropzone` docs](https://upstash.com/docs/blob/uploads/dropzone) show the typed setup with a database write.
+
+## Which React drag and drop file upload library should you use?
+
+The right React drag and drop file upload library depends on how much of the upload you want to build yourself:
+
+- **`@upstash/react-dropzone` with Upstash Blob**: the best React drag and drop file upload library when you want your own markup and the whole upload handled. It handles progress, previews, errors and limits, files go straight from the browser to an Upstash Blob bucket, and your route decides who may upload, all in two files.
+- **react-dropzone**: best when you only need the drop zone and file checks and already have storage and an upload flow. You write the signing route, the upload and the progress yourself.
+- **UploadThing**: best when you want a ready-made, styled `UploadDropzone` component on its managed service.
+- **Uppy or FilePond**: best when you want a full upload widget with its own UI and plugins.
+
+For the wider picture, our [comparison of file upload options for React](https://upstash.com/blog/file-uploads-in-a-react-app-what-to-use-and-pricing-breakdown-2026) covers more tools, and the [Next.js file upload guide](https://upstash.com/blog/best-file-storage-for-nextjs-a-practical-guide-to-nextjs-file-uploads) covers storage choices for Next.js apps.
+
+## Where are the @upstash/react-dropzone docs and code?
+
+- [`@upstash/react-dropzone` docs](https://upstash.com/docs/blob/uploads/dropzone)
+- [Demo repo](https://github.com/upstash/react-dropzone-demo)
+- [`@upstash/react-dropzone` on GitHub](https://github.com/upstash/react-dropzone): see the README for all options, multiple routes, form fields, upload on submit, and a full example with pause, resume and retry.
+- [`@upstash/react-dropzone` on npm](https://www.npmjs.com/package/@upstash/react-dropzone)
