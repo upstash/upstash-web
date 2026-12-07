@@ -14,7 +14,7 @@ export const BOX_FAQ = [
   {
     question: "Which coding agents can run in a box?",
     answer:
-      "Claude Code, Codex, OpenCode and Cursor are built in. You choose the agent and the model when you create a box and run it with box.agent.run(). You can also bring your own harness, or skip the built-in agent and drive the box's shell, file and git APIs from your own agent loop.",
+      "Claude Code, Codex, OpenCode, Cursor and Gemini are built in. You choose the agent and the model when you create a box and run it with box.agent.run(). You can also bring your own harness, or skip the built-in agent and drive the box's shell, file and git APIs from your own agent loop.",
   },
   {
     question: "Can I run Claude Code in the cloud with Upstash Box?",
