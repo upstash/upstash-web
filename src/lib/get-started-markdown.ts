@@ -177,4 +177,5 @@ export const GET_STARTED_MARKDOWN = [
   "",
   "- Docs: https://upstash.com/docs/introduction (every page is listed in https://upstash.com/docs/llms.txt)",
   "- Agent resources: https://upstash.com/docs/agent-resources/overview",
+  "- Need a Redis database before the user has an account? `POST https://upstash.com/start-redis` for a free one with no signup (it lasts 3 days unless claimed). `GET` the same URL for instructions.",
 ].join("\n");
