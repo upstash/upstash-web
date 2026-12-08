@@ -12,7 +12,7 @@ Nobody has said which algorithm is affected. What they did say: the findings "do
 
 Since then, many of you have asked us the same thing: is my connection to Upstash still safe?
 
-The short answer: if your client is reasonably up to date, your connection to Upstash already uses post-quantum key exchange, and there is nothing to change on our side. The rest of this post explains what that means, where the limits are, and how to check your own setup.
+The short answer: if the runtime your app runs on (Node.js, Python, Go, Java and so on) is reasonably up to date, your connection to Upstash most likely already uses post-quantum key exchange. There's nothing to change in your Upstash setup. The rest of this post explains what that means, where the limits are, and how to check your own setup.
 
 ## Two jobs, two kinds of risk
 
@@ -35,7 +35,7 @@ The session key is derived from both, so an attacker has to break both to read y
 
 All Upstash products and APIs support X25519MLKEM768 today, along with the console and upstash.com.
 
-Our servers prefer the hybrid. If your client supports it but opens with a classical key share, the server asks it to retry with the hybrid one. That costs one extra round trip during the handshake, and you get post-quantum key exchange either way. There's no setting to turn on and no new URL to use.
+Our servers prefer the hybrid. If your client supports it but opens with a classical key share, the server asks it to retry with the hybrid one. That costs one extra round trip once per new connection, not per request, and you get post-quantum key exchange either way. There's no setting to turn on and no new URL to use.
 
 Two limits we want to be upfront about:
 
@@ -56,6 +56,8 @@ We can offer the hybrid, but your client has to ask for it. That takes TLS 1.3 a
 | Browsers                           | Chrome and Edge 131, Firefox 132 (145 on Android), Safari 26; on iPhone and iPad, every browser needs iOS 26 |
 | .NET and others                    | Depends on the operating system's TLS library                                                                |
 
+A supported library version is necessary but not always enough. Some hosting platforms ship a new enough OpenSSL but turn the hybrid off in their system configuration. If you run on a managed platform, check the negotiated group on a real connection, as described below.
+
 Our SDKs (`@upstash/redis`, `@upstash/qstash` and the rest) use your runtime's `fetch`, so the runtime decides. The same goes for Redis clients like ioredis, node-redis and redis-py.
 
 To see what your runtime has:
@@ -67,7 +69,7 @@ go version ./your-app   # the Go version your binary was built with
 openssl version
 ```
 
-A supported version means your client _can_ negotiate the hybrid, and with default settings it will. An app can still switch it off. In Go, that happens with `CurvePreferences`, with `GODEBUG=tlsmlkem=0`, or quietly when `go.mod` still says `go 1.23` or older, since Go keeps the old default for those modules. To be sure about a real connection, look at the negotiated group: in Go 1.25 and later, that's `conn.ConnectionState().CurveID` after the handshake, and in any language a Wireshark capture of the handshake shows it.
+A supported version means your client _can_ negotiate the hybrid, and usually will with default settings. An app or its platform can still switch it off. In Go, that happens with `CurvePreferences`, with `GODEBUG=tlsmlkem=0`, or quietly when `go.mod` still says `go 1.23` or older, since Go keeps the old default for those modules. To be sure about a real connection, look at the negotiated group: in Go 1.25 and later, that's `conn.ConnectionState().CurveID` after the handshake, and in any language a Wireshark capture of the handshake shows it.
 
 You can also check our side from your terminal, with OpenSSL 3.5 or later installed:
 
