@@ -55,15 +55,15 @@ Two limits we want to be upfront about:
 
 We can offer the hybrid, but your client has to ask for it. That takes TLS 1.3 and a TLS library that supports ML-KEM:
 
-| Client                             | Minimum                                                                                     |
-| ---------------------------------- | ------------------------------------------------------------------------------------------- |
-| Go                                 | 1.24                                                                                        |
-| Python, Ruby, PHP, curl, redis-cli | Linked against OpenSSL 3.5 (Debian 13 and Ubuntu 25.10 ship it; Ubuntu 25.04 still has 3.4) |
-| Node.js                            | A build with OpenSSL 3.5, which recent Node 22 and 24 releases bundle (Node 20 has 3.0)     |
-| Java                               | JDK 27 ([JEP 527](https://openjdk.org/jeps/527))                                            |
-| Rust                               | rustls 0.23.22 with the aws-lc-rs provider                                                  |
-| Browsers                           | Chrome and Edge 131, Firefox 132 (145 on Android), Safari on Apple's 26 releases            |
-| .NET and others                    | Depends on the operating system's TLS library                                               |
+| Client                             | Minimum                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Go                                 | 1.24, with `go 1.24` or later in `go.mod`                                                                    |
+| Python, Ruby, PHP, curl, redis-cli | Linked against OpenSSL 3.5 (Debian 13 and Ubuntu 25.10 ship it; Ubuntu 25.04 still has 3.4)                  |
+| Node.js                            | A build with OpenSSL 3.5, which recent Node 22 and 24 releases bundle (Node 20 has 3.0)                      |
+| Java                               | JDK 27 ([JEP 527](https://openjdk.org/jeps/527)), or Oracle JDK 25.0.5                                       |
+| Rust                               | rustls 0.23.22 with the aws-lc-rs provider                                                                   |
+| Browsers                           | Chrome and Edge 131, Firefox 132 (145 on Android), Safari 26; on iPhone and iPad, every browser needs iOS 26 |
+| .NET and others                    | Depends on the operating system's TLS library                                                                |
 
 Our SDKs (`@upstash/redis`, `@upstash/qstash` and the rest) use your runtime's `fetch`, so the runtime decides. The same goes for Redis clients like ioredis, node-redis and redis-py.
 
@@ -76,7 +76,7 @@ go version ./your-app   # the Go version your binary was built with
 openssl version
 ```
 
-A supported version means your client _can_ negotiate the hybrid, and with default settings it will. An app can still switch it off, for example with `CurvePreferences` or `GODEBUG=tlsmlkem=0` in Go. To be sure about a real connection, look at the negotiated group: in Go 1.25 and later, that's `conn.ConnectionState().CurveID` after the handshake, and in any language a Wireshark capture of the handshake shows it.
+A supported version means your client _can_ negotiate the hybrid, and with default settings it will. An app can still switch it off. In Go, that happens with `CurvePreferences`, with `GODEBUG=tlsmlkem=0`, or quietly when `go.mod` still says `go 1.23` or older, since Go keeps the old default for those modules. To be sure about a real connection, look at the negotiated group: in Go 1.25 and later, that's `conn.ConnectionState().CurveID` after the handshake, and in any language a Wireshark capture of the handshake shows it.
 
 You can also check our side from your terminal, with OpenSSL 3.5 or later installed:
 
