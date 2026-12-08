@@ -1,6 +1,6 @@
 import Bg from "@/components/bg";
 import Container from "@/components/container";
-import { formatKbDate, KbAvatar, KbGrid } from "@/components/kb/card";
+import { KbAvatar, KbGrid } from "@/components/kb/card";
 import { KbMarkdown } from "@/components/kb/markdown";
 import { TopicIcon } from "@/components/kb/topic-toggle";
 import {
@@ -60,8 +60,6 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       title: article.title,
       description,
       url: pageUrl(article),
-      publishedTime: article.publishedAt,
-      modifiedTime: article.updatedAt,
       authors: article.authors.map((author) => author.name),
     },
     twitter: {
@@ -112,8 +110,6 @@ export default async function KbArticlePage(props: Props) {
     description: metaDescription(article),
     keywords: topic ? [topic.name] : [],
     authors: article.authors.map((author) => ({ name: author.name })),
-    datePublished: article.publishedAt,
-    dateModified: article.updatedAt,
     url: pageUrl(article),
     image: `${pageUrl(article)}/opengraph-image`,
     readingTimeMinutes: kbReadingMinutes(article),
@@ -177,9 +173,6 @@ export default async function KbArticlePage(props: Props) {
                   <span className="font-medium text-text">{author.name}</span>
                 </div>
               ))}
-              <time dateTime={article.publishedAt}>
-                {formatKbDate(article.publishedAt)}
-              </time>
               <span>{kbReadingMinutes(article)} min read</span>
             </div>
           </Container>

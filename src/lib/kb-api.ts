@@ -23,8 +23,6 @@ export type KbArticle = {
   url: string | null;
   authors: KbAuthor[];
   topic: { id: string; name: string } | null;
-  publishedAt: string;
-  updatedAt: string;
 };
 
 async function get<T>(path: string): Promise<T> {

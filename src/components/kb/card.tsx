@@ -1,10 +1,6 @@
 import { kbExcerpt, type KbArticle, type KbAuthor } from "@/lib/kb";
-import { DateTime } from "luxon";
 import Image from "next/image";
 import Link from "next/link";
-
-export const formatKbDate = (iso: string) =>
-  DateTime.fromISO(iso).toFormat("LLLL d, yyyy");
 
 export function KbAvatar({ author, size }: { author: KbAuthor; size: number }) {
   if (author.avatarUrl) {
@@ -30,17 +26,10 @@ export function KbAvatar({ author, size }: { author: KbAuthor; size: number }) {
 }
 
 // After the blog's grid cards: the title and two lines of the article's
-// opening, with the authors and, across from them, the date (unless showDate
-// is off) at the foot. The card's three rows are its grid row's (subgrid), so
-// in a row of cards the openings and the feet start level, as tall as that
-// row's longest title. The whole card is the link.
-export function KbCard({
-  article,
-  showDate = true,
-}: {
-  article: KbArticle;
-  showDate?: boolean;
-}) {
+// opening, with the authors at the foot. The card's three rows are its grid
+// row's (subgrid), so in a row of cards the openings and the feet start
+// level, as tall as that row's longest title. The whole card is the link.
+export function KbCard({ article }: { article: KbArticle }) {
   const excerpt = kbExcerpt(article);
 
   return (
@@ -67,30 +56,16 @@ export function KbCard({
             </span>
           </span>
         )}
-        {showDate && (
-          <time
-            dateTime={article.publishedAt}
-            className="ml-auto shrink-0 opacity-60"
-          >
-            {formatKbDate(article.publishedAt)}
-          </time>
-        )}
       </div>
     </Link>
   );
 }
 
-export function KbGrid({
-  articles,
-  showDate,
-}: {
-  articles: KbArticle[];
-  showDate?: boolean;
-}) {
+export function KbGrid({ articles }: { articles: KbArticle[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
       {articles.map((article) => (
-        <KbCard key={article.id} article={article} showDate={showDate} />
+        <KbCard key={article.id} article={article} />
       ))}
     </div>
   );
