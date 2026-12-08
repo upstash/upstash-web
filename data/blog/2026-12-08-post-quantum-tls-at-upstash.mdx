@@ -58,7 +58,7 @@ We can offer the hybrid, but your client has to ask for it. That takes TLS 1.3 a
 
 A supported library version is necessary but not always enough. Some hosting platforms ship a new enough OpenSSL but turn the hybrid off in their system configuration. If you run on a managed platform, check the negotiated group on a real connection, as described below.
 
-Our SDKs (`@upstash/redis`, `@upstash/qstash` and the rest) use your runtime's `fetch`, so the runtime decides. The same goes for Redis clients like ioredis, node-redis and redis-py.
+Neither our SDKs nor Redis clients do TLS themselves. Our SDKs (`@upstash/redis`, `@upstash/qstash` and the rest) send HTTPS requests through your runtime, and Redis clients like ioredis, node-redis and redis-py open TLS connections over TCP through your runtime's TLS library. Either way, the runtime decides.
 
 To see what your runtime has:
 
