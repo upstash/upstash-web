@@ -21,7 +21,7 @@ Every TLS connection uses public-key cryptography for two different things.
 
 The first is **key exchange**. Your client and our server agree on a secret key, and everything sent over the connection is encrypted with it. If someone records your traffic today and breaks the key exchange later, they can decrypt the recording. This is the "harvest now, decrypt later" problem, and it's why key exchange is the part to fix first.
 
-The second is **authentication**. Our certificate proves you're talking to Upstash and not to someone in the middle. With TLS 1.3, breaking a certificate only helps an attacker who sits on your network path during the connection, and old recordings stay safe. Post-quantum certificates also aren't supported in the public web PKI yet: no public CA issues them, and browsers don't accept them.
+The second is **authentication**. Our certificate proves you're talking to Upstash and not to someone in the middle. With TLS 1.3, breaking a certificate only helps an attacker who sits on your network path during the connection, and old recordings stay safe. Post-quantum certificates also aren't part of the public web PKI yet: no public CA issues them, and browsers are still experimenting with them.
 
 ## What "hybrid" means
 
@@ -34,15 +34,7 @@ The session key is derived from both, so an attacker has to break both to read y
 
 ## Where Upstash stands
 
-These endpoints negotiate X25519MLKEM768 today. We checked each one with real TLS handshakes:
-
-- Redis, regional and global databases, over both TCP (TLS) and REST
-- QStash and Workflow
-- Vector and Search
-- Box
-- Blob
-- Context7
-- The Developer API (`api.upstash.com`), the console and `upstash.com`
+All Upstash products and APIs support X25519MLKEM768 today, along with the console and upstash.com.
 
 Our servers prefer the hybrid. If your client supports it but opens with a classical key share, the server asks it to retry with the hybrid one. That costs one extra round trip during the handshake, and you get post-quantum key exchange either way. There's no setting to turn on and no new URL to use.
 
@@ -59,7 +51,7 @@ We can offer the hybrid, but your client has to ask for it. That takes TLS 1.3 a
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Go                                 | 1.24, with `go 1.24` or later in `go.mod`                                                                    |
 | Python, Ruby, PHP, curl, redis-cli | Linked against OpenSSL 3.5 (Debian 13 and Ubuntu 25.10 ship it; Ubuntu 25.04 still has 3.4)                  |
-| Node.js                            | A build with OpenSSL 3.5, which recent Node 22 and 24 releases bundle (Node 20 has 3.0)                      |
+| Node.js                            | 22.20 or 24.5, the first releases that bundle OpenSSL 3.5 (Node 20 has 3.0)                                  |
 | Java                               | JDK 27 ([JEP 527](https://openjdk.org/jeps/527)), or Oracle JDK 25.0.5                                       |
 | Rust                               | rustls 0.23.22 with the aws-lc-rs provider                                                                   |
 | Browsers                           | Chrome and Edge 131, Firefox 132 (145 on Android), Safari 26; on iPhone and iPad, every browser needs iOS 26 |
@@ -88,6 +80,6 @@ It should print `Negotiated TLS1.3 group: X25519MLKEM768`. Keep in mind this tes
 
 ## What's next
 
-The next step for everyone is post-quantum certificates, either ML-DSA or the Merkle Tree Certificates that Let's Encrypt and Cloudflare are working on. We'll adopt them as soon as CAs issue them and clients can verify them. NIST has also [said](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security) a faster timeline for retiring classical algorithms is coming, and we'll follow it.
+The next step for everyone is post-quantum certificates, either ML-DSA or the Merkle Tree Certificates that Chrome, Cloudflare and Let's Encrypt are working on. We'll adopt them as soon as CAs issue them and clients can verify them. NIST has also [said](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security) a faster timeline for retiring classical algorithms is coming, and we'll follow it.
 
 We'll update this post as things change. If you have questions about your setup, reach us at support@upstash.com.
