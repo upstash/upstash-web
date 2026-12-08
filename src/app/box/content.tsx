@@ -53,7 +53,7 @@ export const FEATURES: SectionFeaturesProps = {
     {
       icon: <IconRobot className="size-5" stroke={1.5} />,
       title: "Agents built in",
-      desc: "Claude Code, Codex, OpenCode, Cursor or Gemini run inside the box. Send a prompt and get the result back with its cost, as text, a stream, or typed output.",
+      desc: "Claude Code, Codex, OpenCode, Cursor or Antigravity run inside the box. Send a prompt and get the result back with its cost, as text, a stream, or typed output.",
     },
     {
       icon: <IconFolders className="size-5" stroke={1.5} />,
