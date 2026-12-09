@@ -221,7 +221,7 @@ backups/u_42/2026-10-05T08-18-53.663Z.json 33
 backups/u_42/2026-10-05T08-18-54.953Z.json 33
 backups/u_42/2026-10-05T08-18-56.261Z.json 33
 Restored: { notes: [ 'Note 5' ], revision: 5 }
-Signed URL: https://<account-id>.r2.cloudflarestorage.com/<bucket-id>/backups/u_42/2026-10-05T08-18-56.261Z.json
+Signed URL: https://<storage-host>/<bucket-id>/backups/u_42/2026-10-05T08-18-56.261Z.json
 HTTP: 200 {"notes":["Note 5"],"revision":5}
 Exists after cleanup: false
 ```
@@ -264,7 +264,7 @@ A single file can be up to [5 TB](https://upstash.com/pricing/blob), which is pl
 
 For most projects Upstash Blob is the best pick. You get one token, a few lines of code, a generous free plan, and 1 TB of free egress a month once you grow into pay as you go.
 
-You also get the R2 storage layer without the R2 setup. Upstash Blob buckets [run on R2 storage](https://upstash.com/docs/blob/bucket/connecting), and on top of that, you get the single token setup, the upload handler for browser uploads, and a built-in CDN for public files.
+You also skip the setup a raw storage bucket needs. Instead of wiring up access keys, upload signing and a CDN yourself, you get the single token setup, the upload handler for browser uploads, and a built-in CDN for public files.
 
 A different service can make sense when your project already depends on it, or needs one specific feature:
 
