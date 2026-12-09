@@ -1,0 +1,157 @@
+---
+authors: [alitarik]
+slug: keep-ai-agents-from-slowing-down-your-laptop
+tags: [box, mcp, agents]
+title: A Developer's Guide to Keeping AI Agents From Slowing Down Your Laptop
+description: My Mac slowed down under 33 coding agent tabs and the dev servers they left running. I added the Upstash MCP server and one CLAUDE.md rule, and now the agents run their heavy work in Upstash Box.
+---
+
+I run my coding agents in [herdr](https://herdr.dev), a terminal workspace for agents, with one tab per task. At the time of this writing, I have 33 herdr tabs open on a MacBook Pro with M1 chip and 16 GB of memory, running 36 Claude Code processes. It's using 28.9 GB of its 29.7 GB swap.
+
+My Mac felt sluggish, so I checked its memory usage. Other than the agents (36 Claude Code processes are using a total of 11.9 GB), my agents had started 15 Next.js dev servers to preview a docs page or console change, using up 14.0 GB. The oldest Next.js dev server has been running for 69 days.
+
+I enabled the Upstash MCP server and added a single rule to my instructions file that Claude Code reads with every session. Every agent in every tab will now know to spin up an [Upstash Box](https://upstash.com/docs/box/overall/quickstart), run intensive tasks there, and get the results. The agent still runs on my Mac to allow me to interact with it, but it doesn't need to run dev servers, test suites, builds, or benchmarks.
+
+## Why does my computer slow down when my AI agent runs?
+
+Your computer slows down because the agent runs its commands on your machine, while the model thinks on the provider's servers. All those installs, test runs, builds, dev servers and browsers the agent starts will run on your machine and take up CPU and memory, slowing it down.
+
+If you are using parallel agents, you have to multiply this, too. One of the experiments I did later in this post involved building the TypeScript compiler, which took 86 CPU-seconds in 75.5 seconds: more than a full CPU core used for the entire duration. If three agents are each starting such a build at the same time, that's more than three busy cores on a laptop you are also trying to run your editor, browser and Slack on.
+
+Some of those resources can stay used up for some time, too: an agent will start a dev server to check a page, complete the task, and the server will still be running. In my case on my Mac, this added up to 15 servers and 14.0 GB of memory on a 16 GB machine.
+
+You can't really make the agents lighter, but you can change where they run commands.
+
+A box with no active commands [pauses automatically](https://upstash.com/docs/box/overall/how-it-works) after an hour (free plan) or six hours (paid plan), and keeps its files. A dev server the agent started in the background doesn't count as an active command, so a forgotten one stops when the box pauses.
+
+![](https://cdn.bydefault.so/drawing-ALyv3Z1ib91OO-ZkO56Oo.png)
+
+## The rule every agent session reads
+
+I didn't want to ask for a box in every prompt across 33 tabs. Claude Code reads `~/.claude/CLAUDE.md` at the start of [every session, in every project](https://code.claude.com/docs/en/memory), so one rule there reaches all of them:
+
+```markdown
+## Heavy work runs in Upstash Box
+
+Run dependency installs, full test suites, builds, benchmarks, dev servers
+and browsers in an Upstash Box through the Upstash MCP tools, not on this machine.
+Reuse one box per task and clone the repo with box_git so you can push.
+Start commands that take more than a minute in the background inside the box
+and check on them until the log shows an exit code, then report it.
+For build and test jobs, return the results and save any requested artifacts
+before deleting the box. If the deliverable is a live preview, keep the box
+until I'm finished reviewing it.
+Quick commands (git status, reading files, a single test) can run locally.
+```
+
+Agents that read `AGENTS.md`, like Codex, can take the same text. The file is guidance the agent reads, not a hard block, so a session can still run something locally now and then. Short, specific rules like these are the ones it follows most often.
+
+You can also ask for a box in a single prompt:
+
+- "Spin up a box, clone this repo, and run the tests."
+- "Run `npm run build` in a box and tell me if it passes."
+- "Start the dev server in a box and give me a preview URL."
+- "Make three boxes and try a different fix for this bug in each one."
+
+The agent can return results as:
+
+- **Files:** The agent can upload a build, report, or screenshot to [Upstash Blob](https://upstash.com/docs/blob/overall/quickstart) and return a link. These files go from the box to the bucket without traveling through the chat.
+- **A running app:** The agent can make a port in the box public with a [preview URL](https://upstash.com/docs/box/overall/preview), and you can open the app in your own browser. Deleting the box removes the URL.
+- **Code changes:** The agent can clone with the git tool, which puts your linked GitHub credentials in the box, then push a branch and open a pull request from there.
+
+The box works on a clone from GitHub; it only sees what you have pushed, not what is sitting uncommitted on your laptop. If the agent needs to work on things that are in progress, it can push a branch first and clone that branch, or make the edits in the box itself and push from there.
+
+## Set up the Upstash MCP server
+
+The [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) gives the agent 14 Box tools to create and delete boxes, run shell commands, clone and push with git, open preview URLs, take snapshots and read CPU and memory use. The hosted Upstash MCP server is hassle-free, with no installation required. You will be prompted with the OAuth login screen during the first call from the agent.
+
+In Claude Code, the Upstash plugin adds the MCP server and the Upstash skills in one step:
+
+```text
+/plugin marketplace add upstash/skills
+/plugin install upstash@upstash
+```
+
+If you only want the MCP server, one command adds it, and `/mcp` then opens the sign-in:
+
+```sh
+claude mcp add --scope user --transport http upstash https://mcp.upstash.com/mcp
+```
+
+Other agents point at the same URL. Cursor reads it from `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "upstash": { "url": "https://mcp.upstash.com/mcp" }
+  }
+}
+```
+
+Codex reads it from `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.upstash]
+url = "https://mcp.upstash.com/mcp"
+```
+
+Check the [install page](https://upstash.com/docs/agent-resources/clients) for setup with other clients including the local `npx` server. Note that the server provides other tools like Redis, QStash, Vector and Blob. You can also specify which tools you want to make available to the agent. For example, if you add `?features=box,blob` to the URL, the agent only gets the box tools and the Blob tools it uses to return files.
+
+## What I moved off my Mac
+
+These are jobs my agents ran in boxes since October. Some went through the MCP tools, and the bigger ones through a script the agent wrote with the [Box SDK](https://upstash.com/docs/box/overall/quickstart). None of them would have been fun on a 16 GB laptop with 33 agent tabs open:
+
+| Job | Boxes | Result |
+| --- | --- | --- |
+| Training a game bot with PPO (a reinforcement learning method) | 1 large box (8 vCPU, 16 GB) | 2.5 million steps in about 6 minutes, winning 83% of games against the starter bot |
+| Scoring code for a reinforcement learning run | 500 boxes at once | All 500 created in 23 seconds, then each round of 500 code runs finished in 3.7 to 7.2 seconds |
+| Turning a research paper into an explainer video | 7 large boxes per video | About 380 CPU-seconds per video, which is about $0.04 of Box CPU at the large-box rate |
+| An agent safety study | A fresh box from a snapshot for each of 144 runs | Every run started from the same machine state |
+| Building the TypeScript compiler | 1 small box (2 vCPU, 4 GB) | 75.5 seconds to clone, install and build, using 86 CPU-seconds, shown step by step below |
+
+## Building the TypeScript compiler in a box
+
+For this post, I had Claude Code compile the TypeScript compiler from source in a box using only the Upstash MCP tools. The process involves pulling down ~900 MB of source and packages on disk, and then compiling the TypeScript compiler fully. It used these tool calls:
+
+1. `box_manage` with `create` to create a small box (2 vCPU, 4 GB of memory) with Node runtime
+2. `box_exec` to run the task in background on box and log everything to a log:
+
+```sh
+(bash -c 'TIMEFORMAT="%R s"; cd /workspace/home && time git clone -q --depth 1 --branch release-6.0 https://github.com/microsoft/TypeScript && cd TypeScript && time npm ci --silent && time npx hereby local; echo exit=$?' > /tmp/ts.log 2>&1 &)
+```
+
+The steps are chained with `&&`, so a failed clone or install stops the job, and the `exit=` line reports the status of the whole chain.
+
+3. Call `box_exec` more, reading the end of the log until it shows an `exit=` line, and report the code whether it is 0 or not.
+4. Call `box_metrics` with `current` to see how much CPU the box used.
+5. Call `box_manage` with `delete` to remove the box.
+
+The log showed each step's time:
+
+```text
+9.305 s
+48.923 s
+17.315 s
+exit=0
+```
+
+My first try ran a long test suite as a single, simple command, but the tool call timed out; the command kept running in the box, but the agent lost its output. To address this problem, the instructions block above asks the agent to run the job in the background and read from a log file.
+
+The whole job took 75.5 seconds: 9.3 seconds to clone, 48.9 seconds to install packages, and 17.3 seconds to compile. The total CPU time spent by the box was 86 seconds; the only thing the agent on my Mac had to do was wait for tool calls.
+
+Many jobs are much shorter; installing express in the same box took 9.0 seconds, and the 1,290 tests took 2.4 seconds to run. These can be run as a simple command.
+
+## What it costs
+
+Upstash Box bills the CPU time your commands use, with no added charge for RAM. The [rate per active core-hour](https://upstash.com/pricing/box) depends on the box size: $0.10 for small, $0.20 for medium and $0.40 for large. While you wait for the agent to think or for yourself to respond, an idle box uses no CPU, so it has no CPU charge. The box also has an [auto-pause feature](https://upstash.com/docs/box/overall/how-it-works) after an hour with no active commands on the free tier, and for six hours on the paid tier, while keeping the files. For the pay as you go tier, storage costs are $0.10 per GB per month.
+
+The TypeScript build ran on a small box and used 86 CPU-seconds, so it cost:
+
+```text
+86 s / 3,600 s per hour = 0.024 core-hours
+0.024 core-hours x $0.10 = $0.0024
+```
+
+You can start on the [free plan](https://upstash.com/pricing/box). It includes 5 CPU-hours a month at the small-box rate and up to 10 boxes at once. That is enough for the TypeScript build about 209 times a month (18,000 / 86), or for many smaller jobs like the express tests.
+
+If a box should never pause, you can upgrade to a paid plan and use keep-alive to keep it running. This would make sense, for instance, for a dev server that you're using throughout the day. A small box costs $8 a month with keep-alive.
