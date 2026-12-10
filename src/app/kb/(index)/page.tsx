@@ -26,7 +26,6 @@ export default async function KbPage() {
     posts: articles.map((article) => ({
       title: article.title,
       url: `${SITE_URL}/kb/${article.slug}`,
-      datePublished: article.publishedAt,
       description: kbExcerpt(article),
       authors: article.authors.map((author) => author.name),
     })),
@@ -38,7 +37,7 @@ export default async function KbPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: schema }}
       />
-      <KbGrid articles={articles} showDate={false} />
+      <KbGrid articles={articles} />
     </>
   );
 }

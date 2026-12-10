@@ -14,7 +14,7 @@ export const generateBlogSchema = ({
   description: string;
   keywords: string[];
   authors: { name: string; url?: string }[];
-  datePublished: string;
+  datePublished?: string;
   dateModified?: string;
   url: string;
   image?: string;
@@ -28,8 +28,9 @@ export const generateBlogSchema = ({
     headline,
     description,
     keywords: keywords.join(", "),
-    datePublished,
-    dateModified: dateModified ?? datePublished,
+    ...(datePublished
+      ? { datePublished, dateModified: dateModified ?? datePublished }
+      : {}),
     inLanguage: "en",
     ...(wordCount ? { wordCount } : {}),
     ...(readingTimeMinutes
@@ -72,7 +73,7 @@ export const generateBlogListSchema = ({
   posts: {
     title: string;
     url: string;
-    datePublished: string;
+    datePublished?: string;
     description: string;
     authors?: string[];
   }[];
@@ -95,7 +96,7 @@ export const generateBlogListSchema = ({
       "@type": "BlogPosting",
       headline: post.title,
       url: post.url,
-      datePublished: post.datePublished,
+      ...(post.datePublished ? { datePublished: post.datePublished } : {}),
       description: post.description,
       ...(post.authors && post.authors.length > 0
         ? {
