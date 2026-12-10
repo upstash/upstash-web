@@ -1,0 +1,156 @@
+---
+authors: [alitarik]
+slug: claude-code-vs-opencode-vs-pi-vs-fx
+tags: [agents, ai, box]
+title: "Claude Code vs OpenCode vs Pi vs fx: Four Coding Agents on the Same Model"
+description: "We compared Claude Code, OpenCode, Pi and fx on the same model and effort (Claude Opus 5.5, medium): install size, startup, context size, MCP handling and a pull request review on Kubernetes. All four caught the planted bug in 20 of 20 reviews in about half a minute; install size, memory and input tokens differed far more than review time."
+---
+
+We compared four coding agents:
+
+- Anthropic's Claude Code
+- OpenCode, open source code agent, multi-model-provider
+- [Pi](https://pi.dev), a minimal agent with four built-in tools (read, write, edit and bash) and extensions for the rest
+- [fx](https://fx.sh) from Vercel Labs: single native binary written in Zig, includes MCP, subagents and web search
+
+Every agent used the same model (Claude Opus 5.5) at the same reasoning effort, on identical [Upstash Box](https://upstash.com/box) machines. We measured what each agent costs to install and start, how much context it sends to the model, how it handles MCP servers, and how it does on a pull request review in a large repository.
+
+All four agents caught the planted bug in all 20 review runs, and their median review times ranged from 28 to 35 seconds. The bigger differences were in resources: install size ranged from 8.4 MB to 411 MB, peak memory during a review from 29 MiB to 529 MiB, and cumulative input tokens per review from 36,000 to 128,000.
+
+## How we set up the test
+
+We tested the versions current on December 9: Claude Code 2.1.337 (npm's `latest` tag; 2.1.340 was on the `next` tag), OpenCode 2.5.0, Pi 1.8.0 and fx 0.0.19.
+
+We tried to give each agent equal conditions:
+
+- every agent ran as its own command-line tool (`claude -p`, `opencode run`, `pi -p`, `fx ask`) on the same box type and base image, one box per agent
+- every agent called the Anthropic API directly with the same key and model, Claude Opus 5.5
+- every agent ran at `medium` effort. Claude Code, Pi and fx set it with their own option; OpenCode sends no effort, so Opus 5.5's documented default, `medium`, applies. We confirmed the effort by logging every request through a local proxy in the box
+- every agent had full permissions, so none waited for approval
+
+We ran these tests:
+
+| Test | What we measured | Runs per agent |
+| --- | --- | --- |
+| Install | Disk size and time to install | 3 |
+| Startup | Time from launch to the first model request, and total time for a one-word reply | 10 |
+| Context size | Size of the first request (system prompt and tool definitions) in tokens | 10 |
+| MCP server | Extra tokens when an MCP server with 40 tools is configured but not used, and whether the tool works when asked for | 5 idle, 3 in use |
+| Pull request review | A review on Kubernetes (29,000 files): whether it caught the planted bug, time, tokens, CPU and peak memory | 20 |
+
+For the review, we checked out Kubernetes v1.36.0 and planted a pull request as uncommitted changes. The change looks like a refactor: it moves percent rounding in `intstr.go` into a helper function, but the helper swaps `Floor` and `Ceil`, so "round up" rounds down. The pull request also adds a test that only uses numbers that divide evenly, so the test passes anyway. Each agent was asked to list every bug, find every caller of the changed function across the repository, and give a verdict. Every run started from a clean checkout with no saved agent state, as it would in a new box for each review. We counted a review as catching the bug if it identified the swapped rounding in the new helper; we didn't score caller coverage or the verdict.
+
+## Results
+
+|  | Claude Code | OpenCode | Pi | fx |
+| --- | --- | --- | --- | --- |
+| Install size | 411 MB | 267 MB | 128 MB | **8.4 MB** |
+| Install time | 2.4 s | 2.5 s | 3.9 s | **0.3 s** |
+| Launch to first model request | 453 ms | 759 ms | 329 ms | **3 ms** |
+| One-word reply, total time | 1.28 s | 1.56 s | 0.88 s | **0.45 s** |
+| Peak memory, one-word reply | 234 MiB | 361 MiB | 116 MiB | **5 MiB** |
+| First request size | 17,583 tokens | 7,240 tokens | **2,334 tokens** | 5,969 tokens |
+| Review: caught the planted bug | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 |
+| Review time, median / p95 | 33.4 s / 41.1 s | 34.6 s / 46.0 s | 30.2 s / 38.4 s | **28.0 s / 36.9 s** |
+| Review cumulative input tokens, median | 128k | 65k | **36k** | 50k |
+| Review input served from cache, median | 94% | 88% | 82% | 84% |
+| Review CPU time, median | 3.7 s | 5.8 s | 1.7 s | **1.3 s** |
+| Review peak memory, median | 258 MiB | 529 MiB | 141 MiB | **29 MiB** |
+
+All values are medians unless marked. Cumulative input tokens add up the input of every model request in a review, including cache reads and writes, which are priced differently from fresh input. CPU time and peak memory (resident memory, RSS) count the agent and every process it started, such as `git` and `grep`. None of the 80 reviews changed a file.
+
+## Install size
+
+Claude Code's npm package is 411 MB. OpenCode is a single 267 MB binary. Pi's npm package and its dependencies come to 128 MB. fx is one 8.4 MB binary on Linux arm64 (the fx website lists the download as 7.76 MiB).
+
+Pi also needs Node.js, which our box image already included. The other three bundle their runtime or don't need one.
+
+The median install took under 4 seconds for every agent (Pi's first install took 8.2 seconds), so on a developer's laptop the difference barely registers. It matters more when an agent is installed fresh in every sandbox, or when many sandboxes share a disk image.
+
+## Startup
+
+From launch to the first model request, fx took 3 milliseconds, Pi 329, Claude Code 453 and OpenCode 759. A one-word reply took 0.45 to 1.56 seconds in total, most of it the model's own response time.
+
+The time between steps ranked differently. After a model reply asked for a shell command (`echo hi`), Pi sent its next request 18 milliseconds later, fx 53, Claude Code 107 and OpenCode 129.
+
+## Context size
+
+The first request carries each agent's system prompt and tool definitions. Pi's was the smallest at 2,334 tokens, because it gives the model 5 tools. fx's was 5,969 tokens with 10 tools, OpenCode's 7,240 with 12 tools, and Claude Code's 17,583 with 12 tools. OpenCode also sends a separate request to Claude Haiku 5.5 to title the session.
+
+The review follows the same order. Median cumulative input per review was 36,000 tokens for Pi, 50,000 for fx, 65,000 for OpenCode and 128,000 for Claude Code. Most of it was served from cache: 94% for Claude Code, 88% for OpenCode, 84% for fx and 82% for Pi. Cache reads cost far less than fresh input, so the difference in cost is smaller than the difference in tokens. Output was similar for all four, about 3,000 to 3,600 tokens.
+
+![](https://cdn.bydefault.so/image-WTr9DTT6f72rv1SwR6kAG.png)
+
+## MCP servers
+
+In our first MCP run, Claude Code didn't connect to the test server, which we had named `workspace`. We renamed it to `tools`, declared it as a `stdio` server for all four agents, and reran the MCP tests; the results below come from that rerun.
+
+The MCP test server's 40 tool definitions come to about 8,900 tokens. If an agent added them to every request, the first request would grow by about that much. None of the four did:
+
+|  | Claude Code | OpenCode | Pi | fx |
+| --- | --- | --- | --- | --- |
+| First request, no MCP server | 17,583 | 7,240 | 2,334 | 5,969 |
+| First request, 40-tool server configured | 18,107 | 7,254 | 3,233 | 6,067 |
+| Added by the MCP server | +524 | **+14** | +899 | +98 |
+| Tool called when asked for | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+
+Each agent keeps the MCP tool definitions out of the context until they are needed. Claude Code, OpenCode and Pi start the server and list its tools at launch; fx didn't start the server in the runs that didn't use it. When a tool was needed, the whole run used about 55,000 tokens with Claude Code, 28,000 with OpenCode, 11,000 with Pi and 22,000 with fx.
+
+## Pull request review on a large repository
+
+All four agents caught the swapped rounding in every run, and every review also pointed out that the new test can't catch it.
+
+Review time differed little, because most of a review is spent waiting for the model. Median review time was 33.4 seconds for Claude Code, 34.6 for OpenCode, 30.2 for Pi and 28.0 for fx; the slowest single review took 50 seconds (OpenCode).
+
+Resource use differed more. During a review, Claude Code peaked at 258 MiB of memory and used 3.7 seconds of CPU, OpenCode 529 MiB and 5.8 seconds, Pi 141 MiB and 1.7 seconds, and fx 29 MiB and 1.3 seconds, counting the agent and every process it started, such as `git` and `grep`. About a third of OpenCode's CPU time went to `git`, which fits OpenCode taking a snapshot of the working tree at each step.
+
+![](https://cdn.bydefault.so/image-lYuQX8Q_VVGvy62QZrlx_.png)
+
+## What we didn't test
+
+- **Embedding.** Pi has an SDK and fx has libfx, which also runs in the browser through WebAssembly. Claude Code has the Claude Agent SDK, and OpenCode can run as a server. We only compared the command-line tools.
+- **Other models and providers.** OpenCode, Pi and fx work with many providers and local models. We only used Claude Opus 5.5 through the Anthropic API.
+- **Review quality.** Every agent caught the planted bug every time, and we didn't score caller coverage or verdicts, so this measures the cost of a review, not which agent reviews better.
+- **Long sessions.** Each review began with one user prompt and made 4 to 10 API requests. Compaction and long-running sessions could change the token picture.
+
+## Takeaways
+
+All four agents caught this bug in about half a minute. The differences are in what each review costs the machine and the token budget:
+
+- Claude Code used the most input tokens, though 94% of them came from cache.
+- OpenCode used the most memory and CPU.
+- Pi used the fewest input tokens and had the fastest steps between tool calls.
+- fx had the smallest install and the lowest memory and CPU.
+
+## Run it on Upstash Box
+
+Each agent ran in its own [Upstash Box](https://upstash.com/docs/box/overall/agent), installed fresh and run as a command. This installs Claude Code in a box and runs one request at `medium` effort:
+
+```ts
+import { Box } from "@upstash/box";
+
+const box = await Box.create({
+  runtime: "node",
+  env: { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY! },
+});
+
+// Install the agent, then run it as a command inside the box
+await box.exec.command("npm install -g --prefix ~/.local @anthropic-ai/claude-code@2.1.337");
+
+const run = await box.exec.command(
+  'cd /workspace/home && ~/.local/bin/claude -p --model claude-opus-5-5 --effort medium --dangerously-skip-permissions "Write fizzbuzz.py and run it for 1 to 15."',
+);
+console.log(run.result);
+await box.delete();
+```
+
+The other agents follow the same pattern with their own install command and flags:
+
+| Agent | Run command | Effort and model setup |
+| --- | --- | --- |
+| Claude Code | `claude -p --effort medium --dangerously-skip-permissions` | `--model claude-opus-5-5` |
+| OpenCode | `opencode run --standalone --auto --format json -m anthropic/claude-opus-5-5` | No effort sent, so the model default (`medium`) applies |
+| Pi | `pi -p --no-session --thinking medium --model anthropic/claude-opus-5-5` | `--thinking medium` |
+| fx | `fx ask --full-access --effort medium --json` | A custom Anthropic connection in `~/.fx/settings.json` that declares `medium` effort and turns on prompt caching |
+
+Box also has [built-in harnesses](https://upstash.com/docs/box/overall/agent) for Claude Code and OpenCode and supports [custom harnesses](https://upstash.com/docs/box/overall/custom-agent) for agents like Pi and fx, if you want to drive any of them through `box.agent.run()` instead.
