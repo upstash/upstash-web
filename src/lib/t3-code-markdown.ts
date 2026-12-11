@@ -45,9 +45,4 @@ export const T3_CODE_MARKDOWN = [
   "- To use the box, they start a new thread and pick the project you added. A project belongs to one machine, so that is how they choose the box.",
   "- Tell them the box ID, the project name and what is still left to do, such as signing in Claude Code or Codex inside the box (`claude auth login` or `codex login`).",
   "",
-  "## More",
-  "",
-  "- Connecting the T3 Code desktop app over SSH instead: https://upstash.com/docs/box/guides/t3-code-setup",
-  "- T3 Connect: https://github.com/pingdotgg/t3code/blob/main/docs/user/remote-access.md",
-  "",
 ].join("\n");
