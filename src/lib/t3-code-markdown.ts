@@ -43,6 +43,7 @@ export const T3_CODE_MARKDOWN = [
   "- The box only shows up in T3 Code after they approve. Until then the request is pending. If they cannot see the box, check `t3 connect request status` first.",
   "- After they approve, check that `t3 connect status --json` says `reachable`. If T3 Code says the tunnel is offline, check that the tunnel runs with `http2` and restart `t3 serve`.",
   "- To use the box, they start a new thread and pick the project you added. A project belongs to one machine, so that is how they choose the box.",
-  "- Tell them the box ID, the project name and what is still left to do, such as signing in Claude Code or Codex inside the box (`claude auth login` or `codex login`).",
+  "- Do not sign in Claude Code or Codex in the box yourself. The T3 Code app asks the user to sign in when they add a project.",
+  "- Tell them the box ID and the project name.",
   "",
 ].join("\n");
