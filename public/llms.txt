@@ -21,6 +21,7 @@ This site has a search endpoint: https://context7.com/api/v2/ask?siteKey=ask_4cf
 ## How agents should call Upstash
 
 - To set Upstash up in an agent (MCP server, plugin and skills, for every client): https://upstash.com/get-started.md
+- To set up T3 Code in an Upstash Box (T3 Connect): https://upstash.com/t3-code.md
 - Need a Redis database to use or experiment with? `POST https://upstash.com/start-redis` with an `Idempotency-Key: <uuidv4>` header and a `User-Agent` naming your agent — the response is markdown with credentials and a quickstart. Free, no signup, temporary database (expires in 3 days unless claimed). `GET` the same URL for full instructions. Docs: https://upstash.com/docs/devops/developer-api/start-redis/create
 - OpenAPI spec for the Upstash Developer API (manage databases, teams and billing at api.upstash.com, authenticated): https://upstash.com/docs/devops/developer-api/openapi.yaml — also at https://upstash.com/openapi.json and listed in https://upstash.com/.well-known/api-catalog
 - OpenAPI specs for the product REST APIs: QStash https://upstash.com/docs/qstash/openapi.yaml · Workflow https://upstash.com/docs/workflow/openapi.yaml
