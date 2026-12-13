@@ -19,8 +19,7 @@ export const AnnouncementBanner = () => {
       <span className="truncate underline decoration-emerald-600/40 underline-offset-4 transition-colors group-hover:decoration-emerald-600 dark:decoration-emerald-400/40 dark:group-hover:decoration-emerald-400">
         Upstash has a remote MCP server
         <span className="hidden sm:inline">
-          {" "}
-          — connect your coding agent to your account
+          , connect your coding agent to your account
         </span>
       </span>
       <IconArrowRight
