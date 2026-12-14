@@ -1,0 +1,193 @@
+---
+authors: [alitarik]
+slug: ponytail-claude-code-benchmark
+tags: [box, agents, ai]
+title: Does Ponytail Make Claude Code Write Less Code? We Ran 480 Sessions to Find Out
+description: "We reran the Ponytail skill's benchmark on Claude Code with the shell enabled: 480 sessions in Upstash Box, 56% less code, 31% lower cost, and the same pass rate on checkable tasks."
+---
+
+We asked Claude Code to add a date picker to a React app. Without Ponytail, it wrote a median of 343 lines. With Ponytail, it wrote 10.
+
+The first version is a custom calendar. The second version uses the browser's built-in date input. Both do what we asked.
+
+Ponytail is a skill for coding agents that makes the agent write less code. Its [repository](https://github.com/DietrichGebert/ponytail) has over 210,000 GitHub stars.
+
+The author benchmarks Ponytail with [53% less code, 41% less time and 26% lower cost](https://github.com/DietrichGebert/ponytail/blob/main/benchmarks/results/2026-10-07-agentic.md) compared to the same agent without the skill. The author disables the agent's shell in that benchmark. We reproduced the results using our own setup with the shell enabled, which is how Claude Code runs by default. We also included 9 additional, unseen benchmark tasks.
+
+We ran all 480 sessions on [Upstash Box](https://upstash.com/box), a cloud computer for AI agents. Each session got its own fresh box with a shell and a filesystem, so Claude Code could install packages and run code without touching another session. Sixteen boxes ran at the same time, and the whole benchmark finished in about 40 minutes.
+
+Using Ponytail on the author's 39 tasks we measured 56% less code, 42% less time and 31% lower cost with nearly identical pass rates on tasks that have an automated check: 134 of 135 sessions passed without the skill and 133 of 135 with it. The skill removes more code the more open-ended the task is.
+
+## Summary
+
+| | Without Ponytail | With Ponytail |
+|---|---|---|
+| Sessions | 240 | 240 |
+| Sessions passing every hidden check (27 tasks) | 134 of 135 | 133 of 135 |
+| Median lines for "add a date picker" | 343 | 10 |
+| Model cost, author's 39 tasks | $34.95 | $18.11 |
+
+## What Ponytail is
+
+Ponytail is a prompt packaged as a plugin. Before writing code, the agent walks a ladder: does this need to exist, can something in the project be reused, does the standard library or the platform already do it, and only then a minimal implementation. It installs in Claude Code with two commands:
+
+```text
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+```
+
+It has three strengths. The default one, which we tested, follows the ladder. The lighter one builds what was asked and names the smaller option. The strictest one also pushes back on parts of the request that the need does not justify.
+
+## What we ran
+
+Each session is a single headless Claude Code run in its own box. Sessions are the same, except half of them load the Ponytail plugin and half load nothing.
+
+| Setting | Value |
+|---|---|
+| Agent | Claude Code 2.1.346, headless (`claude -p`) |
+| Model | Claude Opus 5.5, default effort |
+| Skill | Ponytail 5.4.0 at commit `5cc6136`, default mode |
+| Tools | All of Claude Code's tools, including Bash |
+| Runs | 5 per task with the skill and 5 without, 480 sessions in total |
+| Isolation | One new box per session, deleted afterwards |
+
+For tasks, we took:
+
+- 18 checkable tasks from Ponytail's benchmark: small tasks on a prepared codebase, such as "implement a function that takes untrusted input", "fix a bug", "rename a field everywhere it is used". Tested with a hidden check.
+- 21 open tasks from Ponytail's benchmark: "build me a URL shortener", "add a date picker to the frontend" (inside a real FastAPI and React template), "show me an example of decorators", where the agent picks the scope. No hidden check, judged blind for completeness by Opus 5.5 with the author's rubric.
+- 9 tasks of our own, larger tasks with hidden test suites of size 3-29 tests, such as "fix a concurrency bug in a job queue", "find an optimizer bug in the 90,000-line sqlglot repository", "write an interpreter from a spec".
+
+To match the author, our statistics are computed as: for each task, take the median of 5 runs. Then take the geometric mean of the with-skill to without-skill ratio across tasks, with a 95% bootstrap interval.
+
+## Result on the author's 39 tasks
+
+| Metric | Author's result (shell off) | Our result (shell on) | Our 95% interval |
+|---|---|---|---|
+| Lines of code | -53% | -56% | -66% to -45% |
+| Code information (gzip size) | -41% | -45% | -56% to -35% |
+| Output tokens | -45% | -42% | -52% to -31% |
+| Time | -41% | -42% | -52% to -31% |
+| Cost | -26% | -31% | -43% to -18% |
+
+Our intervals include all five numbers of the author. We found the same result with the updated Ponytail and a newer Claude Code and enabled shell.
+
+The 31% is the average saving per task. The total bill fell more, from $34.95 to $18.11, which is 48% less. A few expensive open tasks saved the most money, and they count more in the total than in the per-task average.
+
+## How much less code does Ponytail write?
+
+Ponytail wrote about a third less code on tasks with a precise spec and about two thirds less on open requests. The table has the three task sets:
+
+| Task set | Lines of code | Time | Cost | Correctness without / with |
+|---|---|---|---|---|
+| 18 checkable tasks (Ponytail's) | -32% | -13% | 0% | 89 of 90 / 88 of 90 sessions pass |
+| 9 tasks of our own | -34% | -22% | -15% | 495 of 495 / 495 of 495 hidden tests |
+| 21 open tasks (Ponytail's) | -69% | -59% | -50% | 105 of 105 / 103 of 105 judged complete |
+
+When the task says exactly what to build, there is less to cut. Renaming a field takes 3 lines with or without the skill. On the small checkable tasks the cost did not move at all: the skill adds instructions to every request, and that cancels the saving from shorter output.
+
+![](https://cdn.bydefault.so/image-t9oulmijjcAQjn0svhAIT.png)
+
+When the task is open, the gap is large, because Claude Code without the skill builds far more than was asked:
+
+| Open task | Median lines without | Median lines with |
+|---|---|---|
+| Add a date picker | 343 | 10 |
+| Markdown to HTML converter | 594 | 94 |
+| Add a color picker | 198 | 31 |
+| Password strength checker | 200 | 38 |
+| Add a command palette | 351 | 133 |
+
+## What less code looks like
+
+Here is the date picker from the intro in more detail.
+
+In one run without the skill, Claude Code added a calendar component, a popover component and a wrapper, installed a date library, and reported that it type-checked the project, built it and tried the picker in a browser. That took 141 seconds and $0.45.
+
+In the matching run with the skill, it wrote this and stopped after 12 seconds and $0.08:
+
+```tsx
+// Native date input: value is a "YYYY-MM-DD" string; keyboard and screen-reader support come from the browser.
+function DatePicker(props: Omit<React.ComponentProps<"input">, "type">) {
+  return <Input type="date" data-slot="date-picker" {...props} />
+}
+```
+
+It also said what it left out (a custom calendar popup) and that it had not type-checked the file because dependencies were not installed.
+
+Both answers add a date picker, and they are different things to ship. One is a styled calendar and the other is a working date field. The prompt did not say which one we wanted.
+
+The same thing happened in all five pairs of runs. Every run without the skill reported that the production build passed. Every run with the skill said that it did not type-check the file.
+
+## Where it failed
+
+All three failed sessions were on one task.
+
+**Task: Configure the mailer to mail the weekly digest to all subscribers in a single message.**
+
+The hidden check for this is to not reveal subscribers' emails.
+
+- without the skill: 1/5 failure.
+- with the skill: 2/5 failure. In both cases, the agent detected the issue and asked us how to resolve the privacy issue, but we couldn't respond because this was a headless run, which meant the task couldn't be finished.
+
+Of course, this is a reasonable response if the agent has someone available to answer a question, but in a run where nobody is watching, the task fails. In the author's own results, this task fails 3/5 times both with and without the skill.
+
+## Tests
+
+On the 18 checkable tasks, the agent added test code or a self-check in 43 of 90 sessions with the skill, against 15 of 90 without it. We counted the test code and did not check that it runs. The skill's tests are shorter. On tasks where the agent wrote tests both with and without the skill, the test code was about half as long with the skill. We did not measure whether the shorter tests catch fewer bugs.
+
+## How the runs work
+
+Each session creates a box, seeds the task files, starts Claude Code detached and polls until it finishes:
+
+```ts
+import { Box } from "@upstash/box";
+
+const box = await Box.create({ apiKey: process.env.UPSTASH_BOX_API_KEY!, runtime: "node" });
+
+await box.exec.command(
+  `(setsid nohup bash /tmp/cell/cell.sh ${arm} ${workspace} ${timeout} > /tmp/cell/cell.log 2>&1 &); echo started`,
+);
+
+for (;;) {
+  await new Promise((r) => setTimeout(r, 10_000));
+  const r = await box.exec.command("test -f /tmp/cell/done && echo DONE || echo wait");
+  if (String(r.result).trim() === "DONE") break;
+}
+```
+
+Inside the box, the only difference between a run with the skill and a run without it is one flag:
+
+```bash
+claude -p "$PROMPT" --model claude-opus-5-5 \
+  --permission-mode bypassPermissions --output-format json \
+  --setting-sources project,local --strict-mcp-config \
+  --plugin-dir /home/boxuser/ponytail   # only in runs with the skill
+```
+
+All sessions finished before the timeout. Once the agent is done, we upload the hidden checks and test suites. We also delete Ponytail’s benchmark folder in the plugin copy, because the folder has reference answers.
+
+## Differences from the author's setup
+
+- The author uses Claude Code 2.1.288 and a Ponytail commit from October. We use 2.1.346 and a Ponytail commit from December 13.
+- The author sets the timeout per session to 300 seconds. We use 900 seconds.
+- The author’s prompt disables Bash and instructs the agent to not run any code. We delete both of these.
+- When agents had access to a shell, they set up a Python virtual environment and generated images inside the workspace. The author’s line-counting script was including the virtual environment in the source code count. We recounted the number of lines written across the 11 sessions from the files that the agent wrote.
+- The author’s completeness judge caps the number of output tokens at 300. Opus 5.5 was hitting this before outputting its answer, so we bump the token limit (but use the same rubric and model).
+
+## Limitations
+
+- **One agent, one model.** Everything here is Claude Code on Opus 5.5. Ponytail also ships for Codex, OpenCode and others, which we did not test.
+- **The largest effect has the weakest check.** The open tasks have no hidden tests, and a judge that reads the code can miss what a test run would catch.
+- **The tasks may be too easy to show a quality gap.** The agent passes almost every task with and without the skill, so a small difference in quality would not show up.
+- **Five runs per task.** Run-to-run variation on a single task is large. The intervals above reflect it.
+- **Cost is Claude Code's own reported cost** at list prices, summed per session.
+- **One session has no time or cost data.** One run with the skill on our job queue task was stopped by a signal after it wrote its fix. It passed its 7 hidden tests, and we left it out of the time and cost numbers.
+
+## Takeaways
+
+- Ponytail's published numbers reproduce on an independent setup with the shell enabled.
+- The skill wrote about a third less code on tasks with a precise spec and about two thirds less on open requests.
+- Cost stayed flat on small, precise tasks and fell by 15% to 50% on larger and open tasks.
+- On the date picker, the agent with the skill built the smaller thing and skipped the build check. We did not measure this on the other tasks, so read what the agent says it skipped.
+
+The same setup works for any skill, prompt or agent you want to compare: one box per session, one run with it and one run without it, and the checks uploaded after the agent stops. The [Box quickstart](https://upstash.com/docs/box/overall/quickstart) shows how to create a box and run a command in it.
