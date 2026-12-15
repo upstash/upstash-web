@@ -1,3 +1,5 @@
+"use client";
+
 import cx from "@/utils/cx";
 import { IconChevronRight } from "@tabler/icons-react";
 import Prism from "prismjs";

@@ -10,6 +10,7 @@ import * as vector from "@/app/vector/content";
 import { VECTOR_FAQ } from "@/app/vector/faq";
 import * as workflow from "@/app/workflow/content";
 import { WORKFLOW_FAQ } from "@/app/workflow/faq";
+import { browserUploadExamples } from "@/components/home/serverless/code-snippets-blob";
 import { ASK_NOTE } from "@/lib/context7-ask";
 import type { ProductPage } from "@/lib/product-pages";
 import { SITE_URL } from "@/utils/const";
@@ -103,6 +104,22 @@ export function renderProductPage(slug: ProductPage): string {
     "",
     ...FEATURES.items.map(({ title, desc }) => `- **${title}:** ${desc}`),
     "",
+    ...(slug === "blob"
+      ? [
+          "## Code examples",
+          "",
+          ...browserUploadExamples.flatMap(({ title, snippets }) => [
+            `### ${title}`,
+            "",
+            "```typescript",
+            snippets[0].code.trim(),
+            "```",
+            "",
+          ]),
+          "See also: [Server uploads](https://upstash.com/docs/blob/bucket/writing), [signed URLs](https://upstash.com/docs/blob/reference/signing), [S3 API](https://upstash.com/docs/blob/bucket/connecting).",
+          "",
+        ]
+      : []),
     `## ${text(USE_CASES.title)}`,
     "",
     text(USE_CASES.description),
