@@ -140,10 +140,14 @@ export default async function KbArticlePage(props: Props) {
       <article>
         {/* On the article's column, so the header and the text share one edge. */}
         <header className="pb-14 pt-16 md:pt-24">
-          <Container className="max-w-4xl">
+          <Container className="flex max-w-4xl flex-col">
+            <h1 className="mt-5 text-balance font-display text-4xl font-bold !leading-title tracking-tight md:text-[52px]">
+              {article.title}
+            </h1>
+
             <nav
               aria-label="Breadcrumb"
-              className="flex flex-wrap items-center gap-2 text-sm font-medium text-text-mute"
+              className="order-first flex flex-wrap items-center gap-2 text-sm font-medium text-text-mute"
             >
               <Link href="/kb" className="transition hover:text-text">
                 Knowledge Base
@@ -162,11 +166,10 @@ export default async function KbArticlePage(props: Props) {
               )}
             </nav>
 
-            <h1 className="mt-5 text-balance font-display text-4xl font-bold tracking-tight !leading-title md:text-[52px]">
-              {article.title}
-            </h1>
-
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px] text-text-mute">
+            <div
+              data-nosnippet
+              className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-[15px] text-text-mute"
+            >
               {article.authors.map((author) => (
                 <div key={author.name} className="flex items-center gap-2.5">
                   <KbAvatar author={author} size={28} />
