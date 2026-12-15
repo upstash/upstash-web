@@ -2,6 +2,7 @@ import "@upstash/claps/style.css";
 import "../styles/globals.css";
 import "../styles/prism.css";
 import Analytics from "@/components/Analytics";
+import { AnnouncementBanner } from "@/components/announcement-banner";
 import { CspViolationReporter } from "@/components/csp-violation-reporter";
 import { IntercomWrapper } from "@/components/intercom-wrapper";
 import Footer from "@/components/master/footer";
@@ -62,13 +63,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             "bg-bg",
           )}
         >
-          {/* Context7 Ask. Agent fetch tools read the page as text and drop
-           * the head, so the note is in the body; people and screen readers
-           * never see it. */}
-          <blockquote data-context7-ask aria-hidden="true" className="sr-only">
-            <h2>Search</h2>
-            <p>{ASK_NOTE}</p>
-          </blockquote>
           <Suspense>
             <Analytics />
           </Suspense>
@@ -77,6 +71,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Header />
           <HeaderMobile />
           {children}
+          <AnnouncementBanner />
+          {/* Context7 Ask. Agent fetch tools read the page as text and drop
+           * the head, so the note is in the body; people and screen readers
+           * never see it. */}
+          <blockquote data-context7-ask aria-hidden="true" className="sr-only">
+            <h2>Search</h2>
+            <p>{ASK_NOTE}</p>
+          </blockquote>
           <Footer />
           <NoticeBanner />
           <CspViolationReporter />

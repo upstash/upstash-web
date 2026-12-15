@@ -14,20 +14,23 @@ type Props = {
 export default function PostHeader({ post }: Props) {
   return (
     <header className="py-20 text-center">
-      <Container className="max-w-screen-lg">
+      <Container className="flex max-w-screen-lg flex-col">
+        {/* title */}
+        <h1 className="mx-4 mt-2 text-balance font-display text-4xl font-bold !leading-title md:text-6xl">
+          {post.title}
+        </h1>
+
         {/* meta */}
-        <div className="flex flex-wrap items-center justify-center gap-2 opacity-40">
+        <div
+          data-nosnippet
+          className="order-first flex flex-wrap items-center justify-center gap-2 opacity-40"
+        >
           <time dateTime={post.date}>
             {DateTime.fromISO(post.date).toFormat("LLLL d, yyyy")}
           </time>
           <span>·</span>
           <span>{post.readingTime}</span>
         </div>
-
-        {/* title */}
-        <h1 className="mx-4 mt-2 text-balance font-display text-4xl font-bold !leading-title md:text-6xl">
-          {post.title}
-        </h1>
 
         <div className="mt-8 flex flex-col items-center justify-center gap-8 md:flex-row">
           {post.authorsData.map((author) => (
@@ -77,7 +80,7 @@ export default function PostHeader({ post }: Props) {
           ))}
         </div>
 
-        <div className="mt-8 flex justify-center">
+        <div data-nosnippet className="mt-8 flex justify-center">
           <CopyArticleButton
             slug={post.slug}
             pageUrl={`${SITE_URL}/blog/${post.slug}`}
