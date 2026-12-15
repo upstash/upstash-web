@@ -1,6 +1,9 @@
+"use client";
+
 import cx from "@/utils/cx";
 import { IconChevronRight } from "@tabler/icons-react";
 import Prism from "prismjs";
+import "prismjs/components/prism-python";
 import "prismjs/plugins/line-numbers/prism-line-numbers.js";
 import "prismjs/plugins/line-numbers/prism-line-numbers.css";
 import { useEffect, useState } from "react";

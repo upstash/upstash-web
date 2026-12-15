@@ -1,10 +1,10 @@
-import { CodeSnippets, CodeSnippetsData } from "./code-snippets";
+import { CodeSnippets, type CodeSnippetsData } from "./code-snippets";
 
 export const CodeSnippetsRedis = () => {
-  return <CodeSnippets data={data} />;
+  return <CodeSnippets data={examples} />;
 };
 
-const data: CodeSnippetsData = [
+export const examples: CodeSnippetsData = [
   {
     title: "Caching",
     snippets: [

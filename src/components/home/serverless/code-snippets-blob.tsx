@@ -1,10 +1,10 @@
 import { CodeSnippets, type CodeSnippetsData } from "./code-snippets";
 
 export const CodeSnippetsBlob = () => {
-  return <CodeSnippets data={data} codeBodyClassName="h-[420px]" />;
+  return <CodeSnippets data={examples} codeBodyClassName="h-[420px]" />;
 };
 
-const data: CodeSnippetsData = [
+export const examples: CodeSnippetsData = [
   {
     title: "Upload from the server",
     snippets: [
