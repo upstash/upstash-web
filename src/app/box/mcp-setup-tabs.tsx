@@ -4,7 +4,40 @@ import { trackEvent } from "@/lib/analytics";
 import cx from "@/utils/cx";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
-import { CLIENTS } from "./mcp-clients";
+
+const MCP_URL = "https://mcp.upstash.com/mcp";
+
+const CLIENTS = [
+  {
+    name: "Claude Code",
+    hint: "Run in your terminal, then type /mcp and choose Authenticate",
+    code: `claude mcp add --scope user --transport http upstash ${MCP_URL}`,
+  },
+  {
+    name: "Codex",
+    hint: "Add to ~/.codex/config.toml",
+    code: `[mcp_servers.upstash]
+url = "${MCP_URL}"`,
+  },
+  {
+    name: "Cursor",
+    hint: "Add to ~/.cursor/mcp.json",
+    code: `{
+  "mcpServers": {
+    "upstash": { "url": "${MCP_URL}" }
+  }
+}`,
+  },
+  {
+    name: "OpenCode",
+    hint: "Add to ~/.config/opencode/opencode.json",
+    code: `{
+  "mcp": {
+    "upstash": { "type": "remote", "url": "${MCP_URL}" }
+  }
+}`,
+  },
+];
 
 export default function McpSetupTabs() {
   const [active, setActive] = useState(0);

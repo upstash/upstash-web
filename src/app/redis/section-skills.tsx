@@ -5,7 +5,11 @@ import OutLink from "@/components/out-link";
 import PageHeaderDesc from "@/components/page-header-desc";
 import PageHeaderTitle from "@/components/page-header-title";
 import cx from "@/utils/cx";
-import { INSTALL_COMMAND, START_REDIS_COMMAND } from "./commands";
+
+const INSTALL_COMMAND =
+  "npx skills add https://github.com/upstash/skills --skill upstash";
+
+const START_REDIS_COMMAND = "curl -X POST https://upstash.com/start-redis";
 
 export default function SectionSkills() {
   return (

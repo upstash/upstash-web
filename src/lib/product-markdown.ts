@@ -2,23 +2,15 @@ import * as blob from "@/app/blob/content";
 import { BLOB_FAQ } from "@/app/blob/faq";
 import * as box from "@/app/box/content";
 import { BOX_FAQ } from "@/app/box/faq";
-import { CLIENTS } from "@/app/box/mcp-clients";
 import * as qstash from "@/app/qstash/content";
 import { QSTASH_FAQ } from "@/app/qstash/faq";
-import { INSTALL_COMMAND, START_REDIS_COMMAND } from "@/app/redis/commands";
 import * as redis from "@/app/redis/content";
 import { REDIS_FAQ } from "@/app/redis/faq";
 import * as vector from "@/app/vector/content";
 import { VECTOR_FAQ } from "@/app/vector/faq";
 import * as workflow from "@/app/workflow/content";
 import { WORKFLOW_FAQ } from "@/app/workflow/faq";
-import type { CodeSnippetsData } from "@/components/home/serverless/code-snippets";
-import { examples as blobExamples } from "@/components/home/serverless/code-snippets-blob";
-import { examples as boxExamples } from "@/components/home/serverless/code-snippets-box";
-import { examples as qstashExamples } from "@/components/home/serverless/code-snippets-qstash";
-import { examples as redisExamples } from "@/components/home/serverless/code-snippets-redis";
-import { examples as vectorExamples } from "@/components/home/serverless/code-snippets-vector";
-import { examples as workflowExamples } from "@/components/home/serverless/code-snippets-workflow";
+import { browserUploadExamples } from "@/components/home/serverless/code-snippets-blob";
 import { ASK_NOTE } from "@/lib/context7-ask";
 import type { ProductPage } from "@/lib/product-pages";
 import { SITE_URL } from "@/utils/const";
@@ -27,38 +19,17 @@ import { isValidElement, type ReactNode } from "react";
 type ProductContent = typeof redis;
 
 const PRODUCT_PAGES = {
-  redis: {
-    name: "Redis",
-    content: redis,
-    examples: redisExamples,
-    faq: REDIS_FAQ,
-  },
-  vector: {
-    name: "Vector",
-    content: vector,
-    examples: vectorExamples,
-    faq: VECTOR_FAQ,
-  },
-  qstash: {
-    name: "QStash",
-    content: qstash,
-    examples: qstashExamples,
-    faq: QSTASH_FAQ,
-  },
-  workflow: {
-    name: "Workflow",
-    content: workflow,
-    examples: workflowExamples,
-    faq: WORKFLOW_FAQ,
-  },
-  box: { name: "Box", content: box, examples: boxExamples, faq: BOX_FAQ },
-  blob: { name: "Blob", content: blob, examples: blobExamples, faq: BLOB_FAQ },
+  redis: { name: "Redis", content: redis, faq: REDIS_FAQ },
+  vector: { name: "Vector", content: vector, faq: VECTOR_FAQ },
+  qstash: { name: "QStash", content: qstash, faq: QSTASH_FAQ },
+  workflow: { name: "Workflow", content: workflow, faq: WORKFLOW_FAQ },
+  box: { name: "Box", content: box, faq: BOX_FAQ },
+  blob: { name: "Blob", content: blob, faq: BLOB_FAQ },
 } satisfies Record<
   ProductPage,
   {
     name: string;
     content: ProductContent;
-    examples: CodeSnippetsData;
     faq: { question: string; answer: string }[];
   }
 >;
@@ -106,37 +77,12 @@ function text(node: ReactNode): string {
     .join("\n\n");
 }
 
-const FENCE_LANGUAGES = {
-  js: "typescript",
-  py: "python",
-  go: "go",
-  php: "php",
-};
-
-function codeBlock(language: string, code: string) {
-  return ["```" + language, code.trim(), "```", ""];
-}
-
-function renderExamples(examples: CodeSnippetsData) {
-  return [
-    "## Code examples",
-    "",
-    ...examples.flatMap(({ title, snippets }) => [
-      `### ${title}`,
-      "",
-      ...snippets.flatMap(({ language, code }) =>
-        codeBlock(FENCE_LANGUAGES[language], code),
-      ),
-    ]),
-  ];
-}
-
 /**
  * Markdown representation of a product landing page, served when a client asks
  * for `text/markdown` on `/<product>` (or fetches `/<product>.md`).
  */
 export function renderProductPage(slug: ProductPage): string {
-  const { name, content, examples, faq } = PRODUCT_PAGES[slug];
+  const { name, content, faq } = PRODUCT_PAGES[slug];
   const { HERO, FEATURES, USE_CASES, WHAT_IS, CTA } = content;
   const pricingUrl = `${SITE_URL}${HERO.pricingHref}`;
 
@@ -158,18 +104,20 @@ export function renderProductPage(slug: ProductPage): string {
     "",
     ...FEATURES.items.map(({ title, desc }) => `- **${title}:** ${desc}`),
     "",
-    ...renderExamples(examples),
-    ...(slug === "box"
+    ...(slug === "blob"
       ? [
-          "## Use Box from your coding agent",
+          "## Code examples",
           "",
-          ...CLIENTS.flatMap(({ name, hint, language, code }) => [
-            `### ${name}`,
+          ...browserUploadExamples.flatMap(({ title, snippets }) => [
+            `### ${title}`,
             "",
-            hint,
+            "```typescript",
+            snippets[0].code.trim(),
+            "```",
             "",
-            ...codeBlock(language, code),
           ]),
+          "See also: [Server uploads](https://upstash.com/docs/blob/bucket/writing), [signed URLs](https://upstash.com/docs/blob/reference/signing), [S3 API](https://upstash.com/docs/blob/bucket/connecting).",
+          "",
         ]
       : []),
     `## ${text(USE_CASES.title)}`,
@@ -180,18 +128,6 @@ export function renderProductPage(slug: ProductPage): string {
       ({ title, desc, href }) => `- [${title}](${href}): ${desc}`,
     ),
     "",
-    ...(slug === "redis"
-      ? [
-          "## Build Redis with your AI agent",
-          "",
-          "Install the Upstash skill:",
-          "",
-          ...codeBlock("bash", INSTALL_COMMAND),
-          "Create a free Redis database. Unclaimed databases are deleted after 3 days:",
-          "",
-          ...codeBlock("bash", START_REDIS_COMMAND),
-        ]
-      : []),
     `## ${text(WHAT_IS.title)}`,
     "",
     `_${text(WHAT_IS.description)}_`,

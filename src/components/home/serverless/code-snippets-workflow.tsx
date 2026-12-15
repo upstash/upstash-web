@@ -1,10 +1,10 @@
-import { CodeSnippets, type CodeSnippetsData } from "./code-snippets";
+import { CodeSnippets, CodeSnippetsData } from "./code-snippets";
 
 export const CodeSnippetsWorkflow = () => {
-  return <CodeSnippets data={examples} />;
+  return <CodeSnippets data={data} />;
 };
 
-export const examples: CodeSnippetsData = [
+const data: CodeSnippetsData = [
   {
     title: "AI Data Processing",
     snippets: [

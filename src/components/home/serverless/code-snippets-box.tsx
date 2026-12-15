@@ -1,10 +1,12 @@
+import "prismjs";
+import "prismjs/components/prism-python";
 import { CodeSnippets, type CodeSnippetsData } from "./code-snippets";
 
 export const CodeSnippetsBox = () => {
-  return <CodeSnippets data={examples} codeBodyClassName="h-[420px]" />;
+  return <CodeSnippets data={data} codeBodyClassName="h-[420px]" />;
 };
 
-export const examples: CodeSnippetsData = [
+const data: CodeSnippetsData = [
   {
     title: "Run an agent",
     snippets: [

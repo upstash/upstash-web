@@ -1,10 +1,10 @@
 import { CodeSnippets, type CodeSnippetsData } from "./code-snippets";
 
 export const CodeSnippetsBlob = () => {
-  return <CodeSnippets data={examples} codeBodyClassName="h-[420px]" />;
+  return <CodeSnippets data={data} codeBodyClassName="h-[420px]" />;
 };
 
-export const examples: CodeSnippetsData = [
+const serverUpload: CodeSnippetsData = [
   {
     title: "Upload from the server",
     snippets: [
@@ -29,6 +29,9 @@ await bucket.del("avatars/me.png")
       },
     ],
   },
+];
+
+export const browserUploadExamples: CodeSnippetsData = [
   {
     title: "Direct browser upload",
     snippets: [
@@ -111,6 +114,11 @@ export default function Page() {
       },
     ],
   },
+];
+
+const data: CodeSnippetsData = [
+  ...serverUpload,
+  ...browserUploadExamples,
   {
     title: "Signed URLs",
     snippets: [
