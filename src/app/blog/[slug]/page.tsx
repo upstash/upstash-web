@@ -9,6 +9,7 @@ import ReadTracker from "@/components/post/read-tracker";
 import RelatedRedis from "@/components/post/related-redis";
 import PostTags from "@/components/post/tags";
 import { authorUrl } from "@/utils/authors";
+import { articleDates } from "@/lib/article-dates";
 import { SITE_URL } from "@/utils/const";
 import {
   generateBlogSchema,
@@ -66,10 +67,6 @@ export default async function BlogPage(props: Props) {
     notFound();
   }
 
-  const isoDatePublished = new Date(post.date).toISOString();
-  const isoDateModified = post.updated
-    ? new Date(post.updated).toISOString()
-    : undefined;
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
 
   const structuredBlogSchema = generateBlogSchema({
@@ -82,8 +79,7 @@ export default async function BlogPage(props: Props) {
       name: a.name,
       url: authorUrl(a),
     })),
-    datePublished: isoDatePublished,
-    dateModified: isoDateModified,
+    ...articleDates(post),
     url: postUrl,
     image: `${SITE_URL}/blog/${post.slug}/opengraph-image`,
     wordCount: post.wordCount,
@@ -157,10 +153,7 @@ export async function generateMetadata(props: Props) {
   const description =
     post.description ||
     "Articles and tutorials on serverless technologies from Upstash and community";
-  const publishedTime = new Date(post.date).toISOString();
-  const modifiedTime = post.updated
-    ? new Date(post.updated).toISOString()
-    : publishedTime;
+  const { datePublished, dateModified } = articleDates(post);
   return {
     title,
     description,
@@ -184,8 +177,8 @@ export async function generateMetadata(props: Props) {
       title,
       description,
       url: `${SITE_URL}/blog/${post.slug}`,
-      publishedTime,
-      modifiedTime,
+      publishedTime: datePublished,
+      modifiedTime: dateModified,
       authors: post.authorsData.map((a) => a.name),
       tags: post.tags,
     },

@@ -20,6 +20,8 @@ export type KbArticle = {
   title: string;
   description: string | null;
   content: string;
+  publishedAt: string | null;
+  updatedAt: string | null;
   url: string | null;
   authors: KbAuthor[];
   topic: { id: string; name: string } | null;

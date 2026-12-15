@@ -74,6 +74,7 @@ export const generateBlogListSchema = ({
     title: string;
     url: string;
     datePublished?: string;
+    dateModified?: string;
     description: string;
     authors?: string[];
   }[];
@@ -96,7 +97,8 @@ export const generateBlogListSchema = ({
       "@type": "BlogPosting",
       headline: post.title,
       url: post.url,
-      ...(post.datePublished ? { datePublished: post.datePublished } : {}),
+      datePublished: post.datePublished,
+      dateModified: post.dateModified,
       description: post.description,
       ...(post.authors && post.authors.length > 0
         ? {

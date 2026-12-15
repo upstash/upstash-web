@@ -1,3 +1,4 @@
+import { articleDates } from "@/lib/article-dates";
 import { allPosts } from "@content";
 import { notFoundMarkdown } from "@/lib/not-found-markdown";
 import { renderPost } from "@/lib/blog-markdown";
@@ -19,10 +20,7 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
   const body = renderPost(post);
   const canonicalUrl = `${SITE_URL}/blog/${post.slug}`;
   const markdownUrl = `${canonicalUrl}.md`;
-  const publishedIso = new Date(post.date).toISOString();
-  const updatedIso = post.updated
-    ? new Date(post.updated).toISOString()
-    : undefined;
+  const { datePublished, dateModified } = articleDates(post);
 
   const headers: Record<string, string> = {
     "Content-Type": "text/markdown; charset=utf-8",
@@ -33,10 +31,16 @@ export async function GET(_request: Request, props: { params: Promise<{ slug: st
     Link: `<${markdownUrl}>; rel="alternate"; type="text/markdown", <${canonicalUrl}>; rel="canonical"`,
     "X-Post-Word-Count": String(post.wordCount),
     "X-Post-Reading-Time-Minutes": String(post.readingTimeMinutes),
-    "X-Post-Published": publishedIso,
     "X-Markdown-Tokens": String(Math.max(1, Math.ceil(body.length / 4))),
   };
-  if (updatedIso) headers["X-Post-Updated"] = updatedIso;
+  if (datePublished) headers["X-Post-Published"] = datePublished;
+  if (
+    post.updated &&
+    dateModified &&
+    Date.parse(post.updated) === Date.parse(dateModified)
+  ) {
+    headers["X-Post-Updated"] = dateModified;
+  }
 
   return new Response(body, { headers });
 }

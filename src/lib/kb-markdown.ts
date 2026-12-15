@@ -1,3 +1,4 @@
+import { markdownDates } from "@/lib/article-dates";
 import { ASK_NOTE } from "@/lib/context7-ask";
 import { KB_DESCRIPTION, kbExcerpt, topicName, type KbArticle } from "@/lib/kb";
 import { SITE_URL } from "@/utils/const";
@@ -43,6 +44,7 @@ export function renderKbIndex(articles: KbArticle[]): string {
       return [
         `### [${article.title}](${SITE_URL}/kb/${article.slug})`,
         "",
+        ...markdownDates(article, true),
         ...(article.topic
           ? [`**Topic:** ${topicName(article.topic.name)}`, ""]
           : []),
@@ -58,6 +60,7 @@ export function renderKbArticle(article: KbArticle): string {
     `# ${article.title}`,
     "",
     `> **Source:** ${SITE_URL}/kb/${article.slug}`,
+    ...markdownDates(article),
     ...(authors ? [`> **Author(s):** ${authors}`] : []),
     ...(article.topic
       ? [`> **Topic:** ${topicName(article.topic.name)}`]

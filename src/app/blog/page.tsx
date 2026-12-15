@@ -4,6 +4,7 @@ import BlogSearch from "@/components/blog/search";
 import Container from "@/components/container";
 import PageHeaderDesc from "@/components/page-header-desc";
 import PageHeaderTitle from "@/components/page-header-title";
+import { articleDates } from "@/lib/article-dates";
 import { BANNED_TAGS, SITE_URL } from "@/utils/const";
 import { generateBlogListSchema } from "@/utils/structured-schema-generators";
 import { normalizeTag } from "@/utils/tags";
@@ -48,7 +49,7 @@ export default async function BlogPage() {
     posts: posts.map((post) => ({
       title: post.title,
       url: `${SITE_URL}/blog/${post.slug}`,
-      datePublished: new Date(post.publishedAt ?? post.date).toISOString(),
+      ...articleDates(post),
       description: post.description || extractExcerpt(post.content),
       authors: post.authorsData.map((author) => author.name),
     })),

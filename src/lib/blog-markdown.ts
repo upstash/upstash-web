@@ -1,3 +1,4 @@
+import { markdownDates } from "@/lib/article-dates";
 import type { Post } from "@content";
 import { allPosts } from "@content";
 import { SITE_URL } from "@/utils/const";
@@ -25,7 +26,7 @@ export function renderIndex(): string {
     ...published.flatMap((post) => [
       `### [${post.title}](${SITE_URL}/blog/${post.slug})`,
       "",
-      `**Date:** ${post.date}  `,
+      ...markdownDates(post, true),
       `**Reading time:** ${post.readingTime}  `,
       `**Tags:** ${post.tags.join(", ")}`,
       "",
@@ -44,7 +45,7 @@ export function renderPost(post: Post): string {
     `# ${post.title}`,
     "",
     `> **Source:** ${SITE_URL}/blog/${post.slug}`,
-    `> **Date:** ${post.date}`,
+    ...markdownDates(post),
     `> **Author(s):** ${authorNames}`,
     `> **Reading time:** ${post.readingTime}`,
     `> **Tags:** ${post.tags.join(", ")}`,
