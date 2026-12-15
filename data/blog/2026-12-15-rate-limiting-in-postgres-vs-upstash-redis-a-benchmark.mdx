@@ -1,0 +1,229 @@
+---
+authors: [arda]
+slug: rate-limiting-in-postgres-vs-upstash-redis-a-benchmark
+tags: [redis]
+title: "Rate limiting in Postgres vs Upstash Redis: a benchmark"
+description: "We ran three Postgres rate limiters next to @upstash/ratelimit on Neon, from 10 to 4,000 checks a second and through a login attack. Upstash kept a 6 ms p99 at every step, while every Postgres check was another commit on the app's database: 3,332 a second during the attack, against 310 with Upstash."
+---
+
+It is tempting to put the rate limiter in the Postgres database you already run, especially on Supabase ([we benchmarked that case separately](https://upstash.com/kb/supabase-rate-limit-cache-cron-upstash-benchmark)). The appeal is easy to see: one vendor fewer, one database to run, and a smaller bill. Postgres is an excellent database for an app's data, and this isn't a case against it. A rate limiter is a different kind of workload: small counters written on every request, most of them to say no, which is the work Redis is built for.
+
+A Postgres rate limiter can be one SQL statement: an upsert that bumps a counter and returns it. It runs. We wanted to know what it costs the database it lives in, what happens to its tail latency as traffic grows, and what happens during an attack, which is when a rate limiter matters most. So we built three ways to write a rate limiter in Postgres and ran them next to `@upstash/ratelimit` under the same load, against a managed Postgres on Neon.
+
+## A rate limiter in the database it protects
+
+Because rate limiting is often used to protect the app's database from overload, storing the limiter in the same database means every request, even rejected ones, gets written there. The upsert updates the count and then checks it against the limit, so a request over the limit still took a row lock, wrote to the WAL (the write-ahead log that Postgres commits on every write), and left a dead row version for vacuum to clean up.
+
+If the rate limiter is stored in Upstash, then denied requests are a single call to Redis and never connect to Postgres. Only allowed requests make it to the database:
+
+![](https://cdn.bydefault.so/drawing-LG_KOkTPs1plpsZ91zvtv.png)
+
+During our attack step (3,000 login attempts per second against 20 accounts, almost all of which should be rejected), Postgres committed 3,332 transactions a second with the upsert limiter. With Upstash in front, the same Postgres committed 310 a second, which is only the app's own traffic.
+
+![](https://cdn.bydefault.so/image-rh-Y1cEBp6rIX6b68V49G.png)
+
+This has happened in production: one team [moved their rate-limit counters out of Postgres](https://github.com/ISR-APPS/wandit/pull/158) when "Production Neon died from its compute quota because Better Auth stored rate-limit counters in Postgres."
+
+## Is Postgres faster than Redis for rate limiting?
+
+No. Every limiter call is a write, and a write in Postgres is a commit. 2,000 sequential calls after a warm-up, from the same machine in the same region:
+
+| Limiter | p50 | p99 |
+| --- | --- | --- |
+| Postgres upsert | 3.4 ms | 4.9 ms |
+| Postgres function | 2.7 ms | 3.8 ms |
+| Postgres sliding log | 3.1 ms | 4.2 ms |
+| Upstash fixed window | 2.3 ms | 3.2 ms |
+
+## What the limiter does under load
+
+Next to the app's 300 queries a second, we ramped login checks from 10 to 4,000 a second, 40 seconds per step, spread over 50,000 users so almost all were allowed. Each 1,000 checks a second ran in its own process with a 10-connection pool, as more app instances would; the app kept its own 20-connection pool.
+
+The limiter's tail latency is where the load shows first:
+
+![](https://cdn.bydefault.so/image-g1GHYSNSbZpl1qJEOYfQz.png)
+
+Upstash's p99 stayed between 5.9 and 6.3 ms at every step, from 10 to 4,000 checks a second. The Postgres limiters' tails grew with the load: at 4,000 checks a second, the function's p99 was 9.3 ms, the upsert's 11.8 ms, and the sliding log's 37 ms in one round and 135 ms in the other (the chart shows their median, 86 ms). The app felt it too: with the sliding log, the app's own p99 rose to 18.4 ms, against 6.1 ms with Upstash.
+
+Every check is also one more Postgres commit:
+
+![](https://cdn.bydefault.so/image-c2cGijJAihz8IsX1JcuNR.png)
+
+With Upstash, Postgres handled the same 305 commits a second throughout the run, because only the app was writing to Postgres. With a Postgres limiter, each login check was another commit and another WAL record: about 4,260 commits a second at 4,000 checks, 14 times the app's own, and 39 MB of WAL per 40-second step against 0.9 MB. The three Postgres limiters were within 2% of each other on commits.
+
+## An attack lands on the database
+
+Right after the ramp, each run ended with one more 40-second step: an attack. This is what a login limiter is for. Instead of logins spread over 50,000 users, 3,000 attempts a second went at just 20 accounts, which is what password guessing against a few known accounts looks like (150 attempts a second per account, well within reach of a small botnet). 99.9% of these attempts should be rate limited. With the upsert, each of those rejections is an UPDATE to one of 20 rows, and updates to the same row wait for each other.
+
+![](https://cdn.bydefault.so/image-qv20A7htO6_V7ilIvT2W6.png)
+
+Upstash answered every attempt with a p99 of 5.8 ms, against 8.4 to 10.8 ms for the Postgres limiters. The upsert and the function wrote every rejection to the database: Postgres committed 3,332 transactions a second with the upsert, 11 times the 310 it committed with Upstash in front. The sliding log counts first and inserts only when the key is under its limit, so a rejection writes nothing. That is why its p99 here stayed near 10 ms, far below its tail at 4,000 checks a second, where almost every check was allowed and inserted a row. The same count-then-insert is what lets extra requests through, as the race test below shows.
+
+## Postgres has no TTL
+
+Redis deletes old counters when the window is up, but Postgres doesn't, so a Postgres limiter has to bolt on its own removal: delete expired rows lazily, prune the table on about 1% of calls, or delete in the same transaction as the check.
+
+We compared those choices. Each run sent 1,000 checks a second from mostly new keys for 90 seconds, with a 10-second window so rows expired during the run. The app ran its usual 300 queries a second next to it:
+
+| Limiter and cleanup | Live rows after 90 s | Dead rows waiting for vacuum | Check p50 / p99 | Checks failed |
+| --- | --- | --- | --- | --- |
+| Upsert, no cleanup | 85,571, still growing | 2,714 | 4.2 / 7.6 ms | 0 |
+| Upsert, delete on 1% of calls | 9,774, flat | 13,656 | 4.1 / 6.8 ms | 0 |
+| Upsert, delete on every call | 9,761, flat | 44,451 | 10.7 / 24.3 ms | 0 |
+| Sliding log, no cleanup | 90,419, still growing | 0 | 4.3 / 8.1 ms | 0 |
+| Sliding log, delete on 1% of calls | 10,602, flat | 44,796 | 4.2 / 8.1 ms | 0 |
+| Sliding log, delete on every call | 10,020, flat | 16,332 | 15.3 / 431 ms | 242 |
+
+Without cleanup, the table grows without end. With cleanup on 1% of calls, the live rows stay flat but tens of thousands of dead rows wait for vacuum at any moment. With cleanup on every call, each check also runs a DELETE, and those DELETEs compete for the same rows: the median check got 2.5 to 3.6 times slower, and the sliding log's p99 reached 431 ms with 242 failed checks.
+
+## Does anything let extra requests through?
+
+Yes, in two ways. We tested both with a limit of 5 per key. The first is a race, which shows up when many requests arrive at once. We ran 100 checks on a single fresh key simultaneously (using 50 connections), with each limiter, 20 times. A correct limiter allows exactly 5.
+
+![](https://cdn.bydefault.so/image-S5L2jCq3us2KjAOQJi7U1.png)
+
+| Limiter | Admitted out of 100 (median of 20 runs) | Most admitted in one run | Runs that let more than 5 through |
+| --- | --- | --- | --- |
+| PG upsert | 5 | 5 | 0 of 20 |
+| PG function | 5 | 5 | 0 of 20 |
+| PG sliding log | 35 | 52 | 20 of 20 |
+| Upstash fixed window | 5 | 5 | 0 of 20 |
+| Upstash sliding window | 5 | 5 | 0 of 20 |
+
+The sliding log counts and inserts in a single statement. Under Postgres' default isolation level, each statement sees the rows that existed when it started, so dozens of concurrent statements saw fewer than 5 rows and inserted their own. The upsert's row lock forces the updates to run one at a time, so the upsert is exact. The sliding log did no better with a 2-second window (up to 50 admitted).
+
+The second is the window edge. A fixed window resets all at once, so a client can spend its 5 attempts just before the reset and 5 more just after. We sent 1 attempt at the start of a 10-second window, 9 at 200 ms before its end, and 10 at 100 ms after:
+
+| Limiter | Admitted in those 300 ms | Admitted within one window length |
+| --- | --- | --- |
+| PG upsert / PG function | 9 | 10 |
+| Upstash fixed window | 9 | 10 |
+| Upstash sliding window | 5 | 6 |
+| PG sliding log | 7 to 13 (race) | 8 to 14 |
+
+Both fixed windows let through up to double the limit. The Postgres sliding log should handle the edge, but the race above let through up to 13 in those 300 ms. To make the Postgres sliding window correct, one would have to take a row lock or run a serializable transaction to count, which brings back the hot-row queue from the attack test. In `@upstash/ratelimit`, sliding window and token bucket are one-liners, executing as a single Redis script that nothing can interleave with. Upstash's sliding window weighs the previous window's count, so it let through one extra attempt instead of five.
+
+## When the limiter store is slow or down
+
+Every limiter needs an answer for a store that is slow or gone. With Upstash, the store is a separate service, so it can fail on its own. We pointed the client at a stand-in that refused connections, one that accepted them and never answered, and a proxy that added delay, with Ratelimit's `timeout` set to the default 5,000 ms and lower:
+
+| Upstash store | timeout 5000 (default) | timeout 1000 | timeout 200 | no timeout |
+| --- | --- | --- | --- | --- |
+| Refuses connections | throws "fetch failed" after 4.3 s | admits after 1.0 s | admits after 0.2 s | throws after 4.3 s |
+| Accepts, never answers | admits after 5.0 s | admits after 1.0 s | admits after 0.2 s | hangs |
+| 300 ms slower | correct, 0.3 s | correct, 0.3 s | admits after 0.2 s | correct, 0.3 s |
+| 3 s slower | correct, 3.0 s | admits after 1.0 s | admits after 0.2 s | correct, 3.0 s |
+
+When the timeout fires, Ratelimit fails open: it [admits the request and marks the reason as "timeout"](https://upstash.com/docs/redis/sdks/ratelimit-ts/features). The default of 5 seconds is long for a login form, and a refused connection is a thrown error, not a timeout, unless the timeout is shorter than the client's own retries. For a login handler, a timeout near 1 second plus a catch around the call keeps sign-ins moving. The app's database keeps working the whole time, so users can still sign in without a limiter.
+
+A Postgres limiter has no separate failure. When the limiter's table is slow, the app's database is slow, and the two share connections. We took a lock on the limiter table for 15 seconds, the kind of wait a migration or a pile of hot-row updates causes, while one 20-connection pool served 50 logins a second and 300 app reads a second:
+
+| During a 15 s lock on the limiter table | Login p50 | Login errors | App read p50 | App reads that failed |
+| --- | --- | --- | --- | --- |
+| PG upsert, waits for the lock | 1.3 s | 627 of 747 | 857 ms | 84% |
+| PG upsert, fails open after 1.5 s | 1.8 s | 572, plus 672 admitted unchecked | 870 ms | 84% |
+
+Failing open after 1.5 s did not help the app: the abandoned query keeps its connection until Postgres replies, so 84% of app reads still failed. They did not even touch the limiter table, but every connection in the pool was held by a blocked limiter query.
+
+A Postgres limiter then needs a fallback of its own, and there are three to pick from: allow the request on any database error, fall back to an in-memory limiter, or fail closed. We opened connections until Postgres refused more (868 held, what a connection spike does), and pointed a limiter that opens its own connections at it. Then we sent 200 login attempts a second at 5 keys for 20 seconds, plus 20 legitimate logins a second. The limit allows 25 of the attack attempts:
+
+![](https://cdn.bydefault.so/image-F63_yBIVN7nt8A6C-3d2g.png)
+
+An overloaded database is what an attack or a spike produces, and the fallbacks fail exactly then. Fail-open let in all 3,683 attack attempts. In-memory let in the limit multiplied by the number of instances, 250. Fail-closed locked out all 396 legitimate logins. Upstash, at the same moment, admitted exactly 25 attack attempts and all 396 legitimate logins, with a p99 of 8.4 ms.
+
+## What it costs at each load level
+
+A Postgres limiter is paid for with the compute it takes from your database. The Upstash bill is driven by how many checks you make.
+
+We measured what a check costs on Upstash. An earlier run of this benchmark made about 920,000 fixed-window checks, and the database billed 2.14 million commands and 98 MB of bandwidth. That is about 2.3 commands and 106 bytes per check. A check costs 2 commands, or 3 when it starts a new window, which matches the [Ratelimit cost table](https://upstash.com/docs/redis/sdks/ratelimit-ts/costs). [Pay as you go costs $0.20 per 100K commands, and the Fixed plans charge a flat monthly price with no per-command cost](https://upstash.com/pricing/redis), up to 10,000 commands a second on the plans below and a monthly bandwidth limit. Here is a month of login checks at a steady average rate:
+
+| Average checks/s, all month | Checks per month | Pay as you go | Cheapest Fixed plan that fits |
+| --- | --- | --- | --- |
+| 1 | 2.6 million | $12 | $10 (250 MB plan) |
+| 10 | 26 million | $121 | $10 (250 MB plan) |
+| 100 | 259 million | $1,207 | $10 (250 MB plan, 27 of 50 GB bandwidth) |
+| 500 | 1.3 billion | $6,035 | $100 (5 GB plan, 137 of 500 GB) |
+| 1,000 | 2.6 billion | $12,070 | $100 (5 GB plan, 275 of 500 GB) |
+| 2,000 | 5.2 billion | too high to consider | $200 (10 GB plan, 550 GB of 1 TB) |
+| 4,000 | 10.4 billion | too high to consider | $400 (50 GB plan, 1.1 of 5 TB, 9,300 of 10,000 commands/s) |
+
+A Postgres limiter has costs that don't show up as a line on the bill:
+
+- **Commits.** Every check is a commit, and every commit flushes the WAL. 1,000 checks a second means up to 1,000 more commits a second on the database the app depends on. At 4,000 checks a second, waiting for commits was where the limiter's queries spent most of their time.
+- **Disk.** Supabase computes from Micro to Medium have a [baseline of 500 to 2,000 IOPS](https://supabase.com/docs/guides/platform/compute-and-disk), and every limiter commit spends from that budget.
+- **Attacks.** With the upsert, every rejected attempt is written to Postgres: 3,332 commits a second during our attack, against 310 with Upstash.
+
+Ratelimit's in-memory cache also lets it reject known-blocked keys without calling Redis, costing 0 commands during attacks. For the tests above, we disabled it.
+
+For steady limiter traffic, Pay as you go is likely a mistake. Above \~1 check a second 24/7, Fixed plans are cheaper. The $10 plan fits up to \~180 checks a second on average before running out of bandwidth.
+
+So, side by side: Upstash costs $10 a month on a Fixed plan up to about 180 checks a second on average, and an attack lands in Redis. A Postgres limiter is paid for in tail latency, in extra commits on the app's database, and in the attack case.
+
+## When to move the rate limiter out of Postgres
+
+Our Postgres upsert limiter weighs in as a 22-line migration (table, index, function, grants, a scheduled cleanup) plus a 12-line client implementation. Our implementation of `@upstash/ratelimit` is 11 lines and needs no migration.
+
+Here are signs it's time to take your rate limiter out of Postgres:
+
+1. The limiter shares a pool or a connection limit with the rest of the app, so its bad moments become the app's outage: during a 15-second lock on the limiter table, 84% of the app's reads failed.
+2. You expect attacks on a few accounts or IPs, which is what a login limiter is for. Every rejected attempt becomes a commit on your database: 3,332 a second in our attack, 11 times the app's own.
+3. You need a sliding window or a token bucket that stays exact under concurrency.
+4. Checks pass about 2,000 a second, where the Postgres limiters' p99 grew to between 9 and 135 ms by 4,000 a second, while Upstash stayed at about 6 ms.
+5. You are adding a fallback for when the database is out of connections. Every fallback we tested failed when it was needed: fail open let through 3,683 of 3,683 attack attempts and fail closed locked out every real user.
+
+With Upstash, an attack lands in Redis, which answered 3,000 attempts a second with a 5.8 ms p99, and Postgres kept committing only the app's own traffic.
+
+## How we tested
+
+We tested four limiters. All of them enforce the same login policy, 5 attempts per key per 15 minutes:
+
+| Limiter | What it runs |
+| --- | --- |
+| Postgres upsert | one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING count` (fixed window) |
+| Postgres function | the same upsert inside a SQL function, which is what `supabase.rpc()` calls |
+| Postgres sliding log | count the key's rows in the window, insert a row if under the limit, purge old rows on 1% of calls |
+| Upstash Ratelimit | [`@upstash/ratelimit`](https://upstash.com/docs/redis/sdks/ratelimit-ts/overview) `fixedWindow` (and `slidingWindow` for latency) through the REST client, in-memory cache off |
+
+We ran:
+
+- **Neon Postgres 18** in AWS us-east-1, at a fixed 2 CU (2 vCPUs and 8 GB of memory), with Neon's default settings. The app and every limiter connected through Neon's pooled endpoint, as Neon recommends for apps.
+- **Upstash Redis** as a managed pay-as-you-go database in us-east-1, accessed over HTTPS.
+- **The load generator** in an [Upstash Box](https://upstash.com/docs/box/overall/quickstart) with 8 vCPUs in us-east-1. Its CPU never went above 37%, and it sent requests on schedule at every step.
+
+From the load generator, a `SELECT 1` on Postgres took 1.3 ms at median (2.7 ms p99), and a Redis PING on Upstash took 1.5 ms (2.2 ms p99).
+
+We ran all load steps for 40 seconds each, using open-loop traffic generation, so that database slowness shows up as latency and errors rather than as fewer requests. Before the first step, the app workload ran for 150 seconds to warm up the Neon compute. Each limiter ran the whole ramp at least twice, in rotating order, and the charts and tables show the median of its rounds.
+
+As for the rest of the database, we imagined a simple SaaS app with 200,000 users and 1.5 million posts (595 MB). The database ran a steady 300 queries per second: look up a user (60%), list a user's 20 newest posts (25%), insert a post (10%) and update a user (5%).
+
+## Reproduce it
+
+To run the benchmark yourself you will need a machine with Node, a Postgres database such as a Neon project, an Upstash Redis database in the same region, and some time. The setup is the one described in "How we tested": the three Postgres limiters, the same login policy, a 300-queries-a-second app workload, and 40-second open-loop load steps.
+
+## Full results
+
+These tables hold every number behind the charts above, for readers who want to check a step the text does not mention.
+
+Each load step on Neon Postgres 2 CU, limiter latency in ms (p50 / p99), median of each limiter's rounds. No check failed at any step:
+
+| Login checks/s | Upstash | PG upsert | PG function | PG sliding log |
+| --- | --- | --- | --- | --- |
+| 10 | 3.9 / 6.2 | 4.3 / 8.4 | 4.5 / 8.4 | 4.5 / 19.7 |
+| 100 | 3.8 / 6.1 | 4.1 / 7.3 | 4.3 / 7.2 | 4.3 / 6.9 |
+| 500 | 3.6 / 6.3 | 4.1 / 7.6 | 3.8 / 6.6 | 4.2 / 7.2 |
+| 1,000 | 3.4 / 5.9 | 4.2 / 7.5 | 3.9 / 7.0 | 4.3 / 8.2 |
+| 2,000 | 3.4 / 5.9 | 4.2 / 8.6 | 4.1 / 7.9 | 4.4 / 10.2 |
+| 4,000 | 3.6 / 6.3 | 4.4 / 11.8 | 4.2 / 9.3 | 4.7 / 85.8 |
+| Attack, 3,000 | 3.4 / 5.8 | 4.5 / 10.8 | 4.2 / 8.4 | 3.2 / 10.6 |
+
+What each limiter did to Postgres at the same steps (with Upstash / upsert / function / sliding log):
+
+| Login checks/s | App p99 (ms) | Postgres commits/s | WAL MB per 40 s step |
+| --- | --- | --- | --- |
+| 10 | 6.3 / 5.7 / 6.0 / 6.3 | 311 / 316 / 318 / 320 | 0.9 / 1.0 / 1.0 / 1.1 |
+| 100 | 6.3 / 6.0 / 5.8 / 6.8 | 305 / 406 / 400 / 410 | 0.9 / 2.1 / 2.2 / 2.5 |
+| 500 | 6.5 / 7.0 / 5.8 / 6.6 | 312 / 796 / 803 / 798 | 0.9 / 6.8 / 6.8 / 8.6 |
+| 1,000 | 5.9 / 6.5 / 5.5 / 6.9 | 305 / 1,300 / 1,294 / 1,308 | 0.9 / 11.8 / 11.9 / 16.4 |
+| 2,000 | 6.2 / 6.9 / 6.1 / 8.1 | 306 / 2,256 / 2,255 / 2,292 | 0.9 / 21.1 / 21.0 / 29.6 |
+| 4,000 | 6.1 / 7.9 / 7.1 / 18.4 | 306 / 4,240 / 4,264 / 4,289 | 0.9 / 39.0 / 39.0 / 33.6 |
+| Attack, 3,000 | 5.9 / 7.5 / 5.8 / 10.8 | 310 / 3,332 / 3,307 / 3,360 | 0.9 / 22.8 / 22.7 / 1.0 |
