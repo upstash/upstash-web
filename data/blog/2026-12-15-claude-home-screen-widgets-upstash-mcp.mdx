@@ -1,0 +1,117 @@
+---
+authors: [arda]
+slug: claude-home-screen-widgets-upstash-mcp
+tags: [mcp, redis, ai, agents]
+title: Claude Home Screen Widgets with the Upstash MCP
+description: Claude can now build Home Screen widgets that call your connectors. We built four widgets on the Upstash MCP and share how they call tools, which ones refresh on their own, and what doesn't fit in a widget.
+---
+
+On December 14, 2026, [Claude started offering Home Screen widgets](https://claude.com/changelog/home-screen-widgets-from-claude) on iPhone, iPad and Android. To use them, you describe the widget you want in a chat and Claude will write it and render it on your phone.
+
+Your widgets can make use of one of your Claude connectors, so, for example, if you connected the [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) then your widgets can interact with your Upstash resources.
+
+We've been playing with building various widgets with Upstash. This article shares what worked, what didn't, and what we learned about how widgets can talk to an MCP server.
+
+![](https://cdn.bydefault.so/image-u2qfTuVcNAhK42Dut9tqR.png)
+*Widgets built on the Upstash MCP, from our demo video*
+
+## What can a widget do with the Upstash MCP?
+
+Each widget can use one connector you added to Claude. For example, if you add the Upstash MCP server, you can create a Claude widget to:
+
+- Show your Redis stats
+- Keep app state in Redis
+- Pause a QStash schedule
+- List your Box runs
+- Show files from a Blob bucket
+
+And you can put those right on your Home Screen.
+
+We built four widgets like this:
+
+- **Redis Roulette**: Picks a random Redis database from your account. Shows requests this month (a bar per day), keys, and storage. Spin to pick another.
+- **Mood Log**: One tap logs how your day went. Each tap updates a Redis hash. The widget uses it to draw a streak and a grid of past days.
+- **Agent Radar**: Shows what each agent is doing. Reads the latest events from a Redis stream, which agents write to.
+- **Redis 2048**: A playable 2048 game. Saves the game and a leaderboard in Redis. You can save on the iPhone and continue on the iPad.
+
+To make them, we just asked Claude in a short message. It read the data once to see its shape, wrote the widget, checked it in every size, and published it to the phone.
+
+![](https://cdn.bydefault.so/image-n_EXUpj0YPU4q6STokOA7.png)
+*Saving a 2048 game to Redis through the Upstash MCP*
+
+## How a widget calls an MCP tool
+
+A widget is two files: a JavaScript file and a small JSON manifest. The Claude app runs the JavaScript on the phone and draws what it returns with Apple's native widget views. The manifest names the connector and the tools the widget will call:
+
+```json
+{
+  "name": "Redis 2048",
+  "connector": { "name": "Upstash", "tools": ["redis_run_command"] }
+}
+```
+
+In the code, a tool call is one line. This is the save button of the 2048 widget. It writes the board, adds the score to a sorted set and reads the top five, in one pipelined call:
+
+```js
+const r = await connector.call("redis_run_command", {
+  databaseId: DB,
+  commands: [
+    ["SET", "game2048:save", JSON.stringify({ board, score })],
+    ["ZADD", "game2048:scores", "GT", String(score), gameId],
+    ["ZREVRANGE", "game2048:scores", "0", "4", "WITHSCORES"],
+  ],
+});
+```
+
+When you run the widget for the first time, your phone displays the connector and its tools, and you grant the permission. Next time, the phone will find the connector with the name in your Claude account. No need to store any API key in the widget.
+
+![](https://cdn.bydefault.so/drawing-KzZDtvhOzxwBMTxl9uefI.png)
+
+## Read-only tools refresh by themselves
+
+Widget code runs only at two moments: when iOS reloads the widget, and when you tap a button. Claude's [changelog](https://claude.com/changelog/home-screen-widgets-from-claude) says widgets keep working with the app closed.
+
+The phone also checks what each tool does before it runs it. A tool that the MCP server marks as read-only can run in the background reload. A tool that can change something runs only after a tap.
+
+This split decided how our widgets behave:
+
+| Widget | Tools | Refreshes on its own? |
+| --- | --- | --- |
+| Redis Roulette | `redis_list_databases`, `redis_get_stats` | Yes, both are read-only |
+| Mood Log | `redis_run_command` | No, a tap loads it |
+| Agent Radar | `redis_run_command` | No, a tap loads it |
+| Redis 2048 | `redis_run_command` | No, and it doesn't need to |
+
+Because `redis_run_command` can run any Redis command, including writes, it’s treated as a tool which can mutate data, so even running a `HGETALL` via it requires a tap. That’s OK for a game. For a feed like Agent Radar, it means a refresh button.
+
+Some taps will require a second tap to send. If the server hasn’t marked the tool as just a write, the first tap sends nothing and the button changes to “Tap again” for a few seconds. (Claude automatically adds this to any button which writes so you don’t have to.)
+
+## What doesn't fit in a widget
+
+Since they are static views of snapshots, we needed to make some adaptations for some of our efforts:
+
+- Agents feed events to a Redis stream, so Agent Radar can pick up the latest events on a tap: widgets can't hold a connection open to stream.
+- List pagination is done with arrow buttons.
+- 2048 is played with four arrow buttons.
+- A widget that needs to access both Redis and Gmail must be split into two widgets.
+- The widget doesn't use the `@upstash/redis` package: it directly runs Redis commands using the MCP tool. This is because the widget code is plain JavaScript without packages.
+
+## Try it
+
+Connect the Upstash MCP server to Claude:
+
+```text
+https://mcp.upstash.com/mcp
+```
+
+Widgets are available as a beta feature on the Pro, Max, and Ultra plans, for iOS 26.4+ and Android 12+.
+
+Setup depends on your client, check out the [MCP server docs](https://upstash.com/docs/agent-resources/mcp) to get the details.
+
+Then, from the Claude app on your phone, ask for a widget. Some example prompts to get you started:
+
+- "Widget for my Redis database stats"
+- "Widget for a 2048 game saved in Redis"
+- "Widget for managing QStash schedules"
+- "Widget for tracking agents in Box"
+- "Widget for viewing screenshots in Blob"
