@@ -2,6 +2,7 @@
 
 import IconBlob from "@/components/icon-blob";
 import IconBox from "@/components/icon-box";
+import IconContext7 from "@/components/icon-context7";
 import IconQStash from "@/components/icon-qstash";
 import IconRedis from "@/components/icon-redis";
 import IconSearch from "@/components/icon-search";
@@ -26,6 +27,7 @@ const TOPIC_ICONS: Record<
   workflow: IconWorkflow,
   box: IconBox,
   blob: IconBlob,
+  context7: IconContext7,
 };
 
 export function TopicIcon({
