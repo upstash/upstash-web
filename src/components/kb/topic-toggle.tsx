@@ -6,6 +6,7 @@ import IconContext7 from "@/components/icon-context7";
 import IconQStash from "@/components/icon-qstash";
 import IconRedis from "@/components/icon-redis";
 import IconSearch from "@/components/icon-search";
+import IconUpsy from "@/components/icon-upsy";
 import IconVector from "@/components/icon-vector";
 import IconWorkflow from "@/components/icon-workflow";
 import type { KbTopic } from "@/lib/kb";
@@ -28,6 +29,7 @@ const TOPIC_ICONS: Record<
   box: IconBox,
   blob: IconBlob,
   context7: IconContext7,
+  upsy: IconUpsy,
 };
 
 export function TopicIcon({
