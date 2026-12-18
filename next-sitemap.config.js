@@ -8,6 +8,12 @@ module.exports = {
   changefreq: "weekly",
   priority: 0.7,
   transform: async (config, path) => {
+    // Knowledge base articles are in /kb/sitemap.xml (src/app/kb/sitemap.ts),
+    // with lastmod set to each article's "Last updated" date.
+    if (path === "/kb/sitemap.xml" || /^\/kb\/(?!topics$)[^/]+$/.test(path)) {
+      return null;
+    }
+
     if (path === "/") {
       return { loc: path, changefreq: "daily", priority: 1.0, lastmod: new Date().toISOString() };
     }
@@ -39,7 +45,7 @@ module.exports = {
     return { loc: path, changefreq: config.changefreq, priority: config.priority, lastmod: new Date().toISOString() };
   },
   robotsTxtOptions: {
-    additionalSitemaps: ["https://upstash.com/docs/sitemap.xml"],
+    additionalSitemaps: ["https://upstash.com/docs/sitemap.xml", `${SITE_URL}/kb/sitemap.xml`],
     policies: [
       { userAgent: "Twitterbot", allow: "/" },
       {

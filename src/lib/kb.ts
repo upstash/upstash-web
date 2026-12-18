@@ -1,6 +1,8 @@
 import { allPosts } from "@content";
+import { DateTime } from "luxon";
 import { cache } from "react";
 import { getApiArticles, type KbArticle } from "./kb-api";
+import { KB_CONTENT_UPDATES } from "./kb-updates";
 
 export type { KbArticle, KbAuthor } from "./kb-api";
 
@@ -113,6 +115,22 @@ export function kbExcerpt(article: KbArticle) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+// The article's "Last updated" date: the day of its last meaningful content
+// change (lib/kb-updates), else when it was first published. The page, its
+// JSON-LD dateModified and its sitemap lastmod all use this one value.
+export function kbLastUpdated(article: KbArticle): string {
+  const updated = KB_CONTENT_UPDATES[article.slug];
+  // A content update can't come before the article went live: an entry
+  // like that is a mistake, so the publish date stands.
+  return updated && updated >= article.publishedAt.slice(0, 10)
+    ? updated
+    : article.publishedAt;
+}
+
+// "Dec 18, 2026". In UTC, so the day shown is the day in dateModified.
+export const formatKbDate = (iso: string) =>
+  DateTime.fromISO(iso, { zone: "utc" }).toFormat("LLL d, yyyy");
 
 export function kbReadingMinutes(article: KbArticle) {
   const words = article.content

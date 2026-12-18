@@ -23,6 +23,10 @@ export type KbArticle = {
   url: string | null;
   authors: KbAuthor[];
   topic: { id: string; name: string } | null;
+  // When the article first went live. The API's updatedAt is left out on
+  // purpose: it moves on every republish, typo fixes included, so the
+  // "Last updated" date comes from lib/kb-updates instead.
+  publishedAt: string;
 };
 
 async function get<T>(path: string): Promise<T> {
