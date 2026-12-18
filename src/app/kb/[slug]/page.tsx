@@ -4,10 +4,12 @@ import { KbAvatar, KbGrid } from "@/components/kb/card";
 import { KbMarkdown } from "@/components/kb/markdown";
 import { TopicIcon } from "@/components/kb/topic-toggle";
 import {
+  formatKbDate,
   getKbArticle,
   getKbArticles,
   kbBlogSlug,
   kbExcerpt,
+  kbLastUpdated,
   kbReadingMinutes,
   topicName,
   topicSlug,
@@ -60,6 +62,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       title: article.title,
       description,
       url: pageUrl(article),
+      publishedTime: article.publishedAt,
+      modifiedTime: kbLastUpdated(article),
       authors: article.authors.map((author) => author.name),
     },
     twitter: {
@@ -105,11 +109,14 @@ export default async function KbArticlePage(props: Props) {
       ? `More on ${topic.name}`
       : "More from the knowledge base";
 
+  const lastUpdated = kbLastUpdated(article);
   const blogSchema = generateBlogSchema({
     headline: article.title,
     description: metaDescription(article),
     keywords: topic ? [topic.name] : [],
     authors: article.authors.map((author) => ({ name: author.name })),
+    datePublished: article.publishedAt,
+    dateModified: lastUpdated,
     url: pageUrl(article),
     image: `${pageUrl(article)}/opengraph-image`,
     readingTimeMinutes: kbReadingMinutes(article),
@@ -176,6 +183,11 @@ export default async function KbArticlePage(props: Props) {
                   <span className="font-medium text-text">{author.name}</span>
                 </div>
               ))}
+              {/* Only the last update shows; the publish date is in the JSON-LD. */}
+              <span>
+                Last updated{" "}
+                <time dateTime={lastUpdated}>{formatKbDate(lastUpdated)}</time>
+              </span>
               <span>{kbReadingMinutes(article)} min read</span>
             </div>
           </Container>

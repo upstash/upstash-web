@@ -1,5 +1,11 @@
 import { ASK_NOTE } from "@/lib/context7-ask";
-import { KB_DESCRIPTION, kbExcerpt, topicName, type KbArticle } from "@/lib/kb";
+import {
+  KB_DESCRIPTION,
+  kbExcerpt,
+  kbLastUpdated,
+  topicName,
+  type KbArticle,
+} from "@/lib/kb";
 import { SITE_URL } from "@/utils/const";
 
 // Articles change without a deploy, and ByDefault's webhook only refreshes
@@ -58,6 +64,7 @@ export function renderKbArticle(article: KbArticle): string {
     `# ${article.title}`,
     "",
     `> **Source:** ${SITE_URL}/kb/${article.slug}`,
+    `> **Last updated:** ${kbLastUpdated(article).slice(0, 10)}`,
     ...(authors ? [`> **Author(s):** ${authors}`] : []),
     ...(article.topic
       ? [`> **Topic:** ${topicName(article.topic.name)}`]
