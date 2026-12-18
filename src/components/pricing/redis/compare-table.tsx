@@ -232,29 +232,29 @@ export default function CompareTable({
             <CompareValue type="number">10000</CompareValue>
           </Col>
           <Col plan={showPayg} feature>
-            <CompareValue type="number">10000</CompareValue>
+            <CompareValue type="number">20000</CompareValue>
           </Col>
           <Col plan={showFixed}>
             {selectedFixed250MB && (
               <CompareValue type="number">10000</CompareValue>
             )}
             {selectedFixed1GB && (
-              <CompareValue type="number">10000</CompareValue>
+              <CompareValue type="number">15000</CompareValue>
             )}
             {selectedFixed5GB && (
-              <CompareValue type="number">10000</CompareValue>
+              <CompareValue type="number">20000</CompareValue>
             )}
             {selectedFixed10GB && (
-              <CompareValue type="number">10000</CompareValue>
+              <CompareValue type="number">25000</CompareValue>
             )}
             {selectedFixed50GB && (
-              <CompareValue type="number">10000</CompareValue>
+              <CompareValue type="number">30000</CompareValue>
             )}
             {selectedFixed100GB && (
-              <CompareValue type="number">16000</CompareValue>
+              <CompareValue type="number">40000</CompareValue>
             )}
             {selectedFixed500GB && (
-              <CompareValue type="number">16000</CompareValue>
+              <CompareValue type="number">50000</CompareValue>
             )}
           </Col>
 
