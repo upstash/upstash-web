@@ -45,6 +45,26 @@ On the exact same large repos, p95 review latency dropped from 24 minutes to und
 
 Our original version used the built-in OpenCode agent harness routed through an AI Gateway, with an MCP search integration attached for docs lookups. After a week of digging through slow traces and retry patches, four problems were piling on top of each other.
 
+<Frame>
+  <picture>
+    <source
+      media="(max-width: 639px)"
+      srcSet="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-v1-before-mobile.svg"
+      width="360"
+      height="716"
+    />
+    <img
+      src="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-v1-before.svg"
+      alt="Proton v1 pre-optimization PR review architecture"
+      width="800"
+      height="494"
+      className="mx-0 block h-auto w-full max-w-none rounded-none md:mx-0 md:w-full"
+    />
+  </picture>
+</Frame>
+
+<span data-image-caption="">Proton v1 before optimization: cold clones, OpenCode, and host-side repair polling</span>
+
 ### Paying the full cold-start clone tax on every PR (and twice on retries)
 
 Every review provisioned a blank container, minted a short-lived GitHub App installation token, cloned the full base branch over HTTPS, fetched the target PR head, scrubbed credentials, and started the agent.
