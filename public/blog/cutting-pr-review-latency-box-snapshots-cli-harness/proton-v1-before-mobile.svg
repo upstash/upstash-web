@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="716" viewBox="0 0 360 716" role="img" aria-labelledby="t d">
+<title id="t">Proton v1 PR Review Architecture Before Optimization</title>
+<desc id="d">Mobile pre-optimization architecture diagram showing a GitHub PR triggering Vercel Workflow with createWebhook and no responseSchema enforcement, launching a blank Upstash Box that runs a full HTTPS git clone, OpenCode with AI Gateway and MCP search under soft prompt guardrails, and writes proton-review.json. Invalid JSON or credit errors trigger host repairReviewResult calls with listRuns polling loops, and retries launch a brand-new Box that clones the repo again, pushing p95 latency to 24 minutes.</desc>
+<style>
+  text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .bg { fill: #ffffff; stroke: #e4e4e7; }
+  .ink { fill: #022c22; }
+  .mute { fill: #52525b; }
+  .ln { stroke: #71717a; fill: none; }
+  .ln-warn { stroke: #e11d48; fill: none; }
+  .ln-amber { stroke: #d97706; fill: none; }
+  .ah { fill: #71717a; }
+  .ah-warn { fill: #e11d48; }
+  .ah-amber { fill: #d97706; }
+  .box-neutral { fill: #f4f4f5; stroke: #d4d4d8; }
+  .t-neutral { fill: #18181b; }
+  .s-neutral { fill: #52525b; }
+  .box-orch { fill: #eef2ff; stroke: #a5b4fc; }
+  .t-orch { fill: #3730a3; }
+  .s-orch { fill: #4338ca; }
+  .group-v1 { fill: rgba(244, 63, 94, 0.04); stroke: #fda4af; }
+  .t-v1 { fill: #9f1239; }
+  .s-v1 { fill: #be123c; }
+  .chip-v1 { fill: #ffffff; stroke: #fecdd3; }
+  .box-amber { fill: #fffbeb; stroke: #fcd34d; }
+  .t-amber { fill: #92400e; }
+  .s-amber { fill: #b45309; }
+  .box-warn { fill: rgba(244, 63, 94, 0.05); stroke: #fda4af; }
+  .strip { fill: rgba(244, 63, 94, 0.04); stroke: #fda4af; }
+  .metric { fill: #881337; }
+  .eyebrow { fill: #9f1239; }
+  .pill-amber { fill: #ffffff; stroke: #fde68a; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #111113; stroke: #27272a; }
+    .ink { fill: #ecfdf5; }
+    .mute { fill: #a1a1aa; }
+    .ln { stroke: #a1a1aa; }
+    .ln-warn { stroke: #fb7185; }
+    .ln-amber { stroke: #fbbf24; }
+    .ah { fill: #a1a1aa; }
+    .ah-warn { fill: #fb7185; }
+    .ah-amber { fill: #fbbf24; }
+    .box-neutral { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 255, 255, 0.18); }
+    .t-neutral { fill: #f4f4f5; }
+    .s-neutral { fill: #a1a1aa; }
+    .box-orch { fill: rgba(99, 102, 241, 0.14); stroke: rgba(129, 140, 248, 0.5); }
+    .t-orch { fill: #c7d2fe; }
+    .s-orch { fill: #a5b4fc; }
+    .group-v1 { fill: rgba(244, 63, 94, 0.07); stroke: rgba(251, 113, 133, 0.45); }
+    .t-v1 { fill: #fecdd3; }
+    .s-v1 { fill: #fda4af; }
+    .chip-v1 { fill: rgba(9, 9, 11, 0.65); stroke: rgba(251, 113, 133, 0.35); }
+    .box-amber { fill: rgba(245, 158, 11, 0.10); stroke: rgba(251, 191, 36, 0.45); }
+    .t-amber { fill: #fde68a; }
+    .s-amber { fill: #fcd34d; }
+    .box-warn { fill: rgba(244, 63, 94, 0.09); stroke: rgba(251, 113, 133, 0.45); }
+    .strip { fill: rgba(244, 63, 94, 0.07); stroke: rgba(251, 113, 133, 0.4); }
+    .metric { fill: #fecdd3; }
+    .eyebrow { fill: #fda4af; }
+    .pill-amber { fill: #18181b; stroke: rgba(251, 191, 36, 0.4); }
+  }
+</style>
+<defs>
+  <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0 0.5L10 5L0 9.5z" class="ah"/>
+  </marker>
+  <marker id="mw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0 0.5L10 5L0 9.5z" class="ah-warn"/>
+  </marker>
+  <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0 0.5L10 5L0 9.5z" class="ah-amber"/>
+  </marker>
+</defs>
+
+<rect class="bg" x="0.5" y="0.5" width="359" height="715" rx="12"/>
+<text x="20" y="30" font-size="15" font-weight="700" class="ink">Proton v1 (Before Optimization)</text>
+<text x="20" y="48" font-size="12" class="mute">Cold clones, soft prompt rules, and</text>
+<text x="20" y="63" font-size="12" class="mute">host-side repair polling hit 24m p95.</text>
+
+<!-- Step 1: GitHub PR -->
+<rect x="20" y="78" width="306" height="48" rx="10" class="box-neutral" stroke-width="1.25"/>
+<text x="173" y="99" font-size="12.5" font-weight="700" text-anchor="middle" class="t-neutral">GitHub PR</text>
+<text x="173" y="115" font-size="11" text-anchor="middle" class="s-neutral">Ready for review</text>
+
+<path d="M173 126 L173 146" class="ln" stroke-width="1.5" marker-end="url(#m)"/>
+
+<!-- Step 2: Vercel Workflow -->
+<rect x="20" y="148" width="306" height="62" rx="10" class="box-orch" stroke-width="1.25"/>
+<text x="173" y="168" font-size="12.5" font-weight="700" text-anchor="middle" class="t-orch">Vercel Workflow</text>
+<text x="173" y="185" font-size="10.5" text-anchor="middle" class="s-orch mono">createWebhook() · JSON scan</text>
+<text x="173" y="200" font-size="10" font-weight="600" text-anchor="middle" class="s-v1">No responseSchema enforced</text>
+
+<path d="M173 210 L173 230" class="ln-warn" stroke-width="1.5" marker-end="url(#mw)"/>
+
+<!-- Step 3: Blank Upstash Box -->
+<rect x="20" y="232" width="306" height="174" rx="12" class="group-v1" stroke-width="1.35" stroke-dasharray="5 3"/>
+<text x="173" y="253" font-size="12.5" font-weight="700" text-anchor="middle" class="t-v1">Blank Upstash Box</text>
+<text x="173" y="268" font-size="10.5" text-anchor="middle" class="s-v1">New container per attempt · no snapshot</text>
+
+<rect x="34" y="278" width="278" height="34" rx="7" class="chip-v1" stroke-width="1"/>
+<text x="173" y="294" font-size="11" font-weight="600" text-anchor="middle" class="t-v1">1. Full HTTPS git clone</text>
+<text x="173" y="307" font-size="9.5" text-anchor="middle" class="mute">Re-runs from scratch on every PR</text>
+
+<rect x="34" y="319" width="278" height="34" rx="7" class="chip-v1" stroke-width="1"/>
+<text x="173" y="335" font-size="11" font-weight="600" text-anchor="middle" class="t-v1">2. OpenCode + AI Gateway + MCP</text>
+<text x="173" y="348" font-size="9.5" text-anchor="middle" class="mute">Soft prompt rules · no hard turn cap</text>
+
+<rect x="34" y="360" width="278" height="34" rx="7" class="chip-v1" stroke-width="1"/>
+<text x="173" y="376" font-size="11" font-weight="600" text-anchor="middle" class="t-v1">3. Writes JSON + replies &quot;Done&quot;</text>
+<text x="173" y="389" font-size="9.5" text-anchor="middle" class="mute">Prose &amp; credit errors exit completed</text>
+
+<!-- Bad JSON -> Host Repair -->
+<path d="M173 406 L173 442" class="ln-amber" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ma)"/>
+<rect x="103" y="414" width="140" height="19" rx="9.5" class="pill-amber" stroke-width="1"/>
+<text x="173" y="427" font-size="9.5" font-weight="600" text-anchor="middle" class="t-amber">Bad JSON / credit text</text>
+
+<rect x="20" y="444" width="306" height="54" rx="10" class="box-amber" stroke-width="1.25"/>
+<text x="173" y="467" font-size="12" font-weight="700" text-anchor="middle" class="t-amber">Host repairReviewResult()</text>
+<text x="173" y="484" font-size="10.5" text-anchor="middle" class="s-amber">Sync call collides → listRuns() polling</text>
+
+<path d="M173 498 L173 518" class="ln-warn" stroke-width="1.5" marker-end="url(#mw)"/>
+
+<rect x="20" y="520" width="306" height="54" rx="10" class="box-warn" stroke-width="1.25"/>
+<text x="173" y="543" font-size="12" font-weight="700" text-anchor="middle" class="t-v1">Retry = Brand-New Box</text>
+<text x="173" y="560" font-size="10.5" text-anchor="middle" class="s-v1">Pays full cold git clone tax again (2×)</text>
+
+<!-- Dashed retry arc along right margin back to Blank Upstash Box -->
+<path d="M326 547 H336 Q344 547 344 539 V327 Q344 319 336 319 H328" class="ln-warn" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#mw)"/>
+
+<!-- Bottom Outcome Card -->
+<rect x="20" y="590" width="306" height="44" rx="10" class="box-neutral" stroke-width="1.25"/>
+<text x="173" y="616" font-size="12" font-weight="700" text-anchor="middle" class="t-neutral">PR Review <tspan class="s-v1" font-weight="600">· slow / dropped tail</tspan></text>
+
+<rect x="20" y="644" width="306" height="54" rx="12" class="strip" stroke-width="1.25"/>
+<text x="36" y="663" font-size="10" font-weight="700" letter-spacing="0.06em" class="eyebrow">BOTTLENECK · v1</text>
+<text x="36" y="685" font-size="20" font-weight="700" class="metric">24m p95</text>
+<text x="136" y="682" font-size="10.5" class="mute">Clone tax · soft limits · polling</text>
+</svg>

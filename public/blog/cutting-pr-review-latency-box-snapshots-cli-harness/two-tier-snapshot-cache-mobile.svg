@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="794" viewBox="0 0 360 794" role="img" aria-labelledby="t d">
+<title id="t">Two-tier container snapshot cache with Upstash Redis SWR</title>
+<desc id="d">Mobile flowchart showing PR review orchestration provisioning an isolated sandbox from a two-tier container snapshot cache (Tier 1 base toolchain snapshot feeding Tier 2 per-repo git snapshot), coordinated with Upstash Redis using repo snapshot IDs, content hashes, distributed locks, and a grace window, refreshed in the background by Vercel schedules.</desc>
+<style>
+  text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .bg { fill: #ffffff; stroke: #e4e4e7; }
+  .ink { fill: #022c22; }
+  .mute { fill: #52525b; }
+  .ln { stroke: #71717a; fill: none; }
+  .ln-hl { stroke: #059669; fill: none; }
+  .ah { fill: #71717a; }
+  .ah-hl { fill: #059669; }
+  .box-neutral { fill: #f4f4f5; stroke: #d4d4d8; }
+  .t-neutral { fill: #18181b; }
+  .s-neutral { fill: #52525b; }
+  .box-orch { fill: #eef2ff; stroke: #a5b4fc; }
+  .t-orch { fill: #3730a3; }
+  .s-orch { fill: #4338ca; }
+  .box-sandbox { fill: #ecfdf5; stroke: #6ee7b7; }
+  .t-sandbox { fill: #065f46; }
+  .s-sandbox { fill: #047857; }
+  .group-snap { fill: rgba(16, 185, 129, 0.04); stroke: #a7f3d0; }
+  .t-group-snap { fill: #065f46; }
+  .box-snap { fill: #ffffff; stroke: #6ee7b7; }
+  .group-redis { fill: rgba(244, 63, 94, 0.04); stroke: #fda4af; }
+  .t-group-redis { fill: #9f1239; }
+  .box-redis { fill: #ffffff; stroke: #fecdd3; }
+  .t-redis { fill: #9f1239; }
+  .box-sched { fill: #fffbeb; stroke: #fcd34d; }
+  .t-sched { fill: #92400e; }
+  .s-sched { fill: #b45309; }
+  .pill { fill: #ffffff; stroke: #e4e4e7; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #111113; stroke: #27272a; }
+    .ink { fill: #ecfdf5; }
+    .mute { fill: #a1a1aa; }
+    .ln { stroke: #a1a1aa; }
+    .ln-hl { stroke: #34d399; }
+    .ah { fill: #a1a1aa; }
+    .ah-hl { fill: #34d399; }
+    .box-neutral { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 255, 255, 0.18); }
+    .t-neutral { fill: #f4f4f5; }
+    .s-neutral { fill: #a1a1aa; }
+    .box-orch { fill: rgba(99, 102, 241, 0.14); stroke: rgba(129, 140, 248, 0.5); }
+    .t-orch { fill: #c7d2fe; }
+    .s-orch { fill: #a5b4fc; }
+    .box-sandbox { fill: rgba(16, 185, 129, 0.12); stroke: rgba(52, 211, 153, 0.5); }
+    .t-sandbox { fill: #a7f3d0; }
+    .s-sandbox { fill: #6ee7b7; }
+    .group-snap { fill: rgba(16, 185, 129, 0.06); stroke: rgba(52, 211, 153, 0.35); }
+    .t-group-snap { fill: #6ee7b7; }
+    .box-snap { fill: rgba(9, 9, 11, 0.65); stroke: rgba(52, 211, 153, 0.45); }
+    .group-redis { fill: rgba(244, 63, 94, 0.07); stroke: rgba(251, 113, 133, 0.4); }
+    .t-group-redis { fill: #fecdd3; }
+    .box-redis { fill: rgba(9, 9, 11, 0.65); stroke: rgba(251, 113, 133, 0.35); }
+    .t-redis { fill: #fecdd3; }
+    .box-sched { fill: rgba(245, 158, 11, 0.10); stroke: rgba(251, 191, 36, 0.45); }
+    .t-sched { fill: #fde68a; }
+    .s-sched { fill: #fcd34d; }
+    .pill { fill: #18181b; stroke: #27272a; }
+  }
+</style>
+<defs>
+  <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0 0.5L10 5L0 9.5z" class="ah"/>
+  </marker>
+  <marker id="mh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0 0.5L10 5L0 9.5z" class="ah-hl"/>
+  </marker>
+</defs>
+
+<rect class="bg" x="0.5" y="0.5" width="359" height="793" rx="12"/>
+<text x="20" y="30" font-size="15" font-weight="700" class="ink">Two-Tier Snapshot Cache</text>
+<text x="20" y="48" font-size="12" class="mute">Warm Box restores coordinated in Upstash</text>
+<text x="20" y="63" font-size="12" class="mute">Redis with SWR background refreshes.</text>
+
+<!-- Execution Flow -->
+<rect x="36" y="78" width="304" height="42" rx="10" class="box-neutral" stroke-width="1.25"/>
+<text x="188" y="103" font-size="12.5" font-weight="600" text-anchor="middle" class="t-neutral">Incoming PR / Webhook Event</text>
+
+<path d="M188 120 L188 140" class="ln" stroke-width="1.5" marker-end="url(#m)"/>
+
+<rect x="36" y="142" width="304" height="50" rx="10" class="box-orch" stroke-width="1.25"/>
+<text x="188" y="163" font-size="12.5" font-weight="700" text-anchor="middle" class="t-orch">Workflow Orchestrator</text>
+<text x="188" y="180" font-size="11" text-anchor="middle" class="s-orch mono">prReviewWorkflow</text>
+
+<path d="M188 192 L188 212" class="ln" stroke-width="1.5" marker-end="url(#m)"/>
+
+<rect x="36" y="214" width="304" height="50" rx="10" class="box-neutral" stroke-width="1.25"/>
+<text x="188" y="235" font-size="12.5" font-weight="600" text-anchor="middle" class="t-neutral">Provision Review Box</text>
+<text x="188" y="252" font-size="11" text-anchor="middle" class="s-neutral">Restores from snapshot</text>
+
+<path d="M188 264 L188 284" class="ln" stroke-width="1.5" marker-end="url(#m)"/>
+
+<rect x="36" y="286" width="304" height="52" rx="10" class="box-sandbox" stroke-width="1.25"/>
+<text x="188" y="308" font-size="12.5" font-weight="700" text-anchor="middle" class="t-sandbox">Isolated Review Sandbox</text>
+<text x="188" y="325" font-size="11" text-anchor="middle" class="s-sandbox">Fast-warmed: Agent CLI + Harness</text>
+
+<!-- Return path arc along left margin -->
+<path d="M36 312 H24 Q16 312 16 304 V175 Q16 167 24 167 H34" class="ln-hl" stroke-width="1.5" marker-end="url(#mh)"/>
+<text x="36" y="357" font-size="10.5" font-weight="600" class="s-sandbox">↑ Returns to orchestrator to post review comment</text>
+
+<!-- Two-Tier Snapshot Group -->
+<rect x="20" y="376" width="320" height="162" rx="12" class="group-snap" stroke-width="1.25"/>
+<text x="34" y="396" font-size="11.5" font-weight="700" class="t-group-snap">Two-Tier Container Snapshot Caching</text>
+
+<rect x="34" y="408" width="292" height="50" rx="10" class="box-snap" stroke-width="1.25"/>
+<text x="180" y="429" font-size="12" font-weight="700" text-anchor="middle" class="t-sandbox">Tier 1: Base Toolchain Snapshot</text>
+<text x="180" y="446" font-size="10.5" text-anchor="middle" class="s-sandbox">Pinned CLI &amp; harness (hash rebuilds)</text>
+
+<path d="M180 458 L180 476" class="ln-hl" stroke-width="1.5" marker-end="url(#mh)"/>
+
+<rect x="34" y="478" width="292" height="48" rx="10" class="box-snap" stroke-width="1.25"/>
+<text x="180" y="499" font-size="12" font-weight="700" text-anchor="middle" class="t-sandbox">Tier 2: Per-Repo Git Snapshot</text>
+<text x="180" y="515" font-size="10.5" text-anchor="middle" class="s-sandbox">Default branch clone + PR delta</text>
+
+<!-- Bidirectional SWR Arrow -->
+<path d="M180 540 L180 588" class="ln" stroke-width="1.5" marker-start="url(#m)" marker-end="url(#m)"/>
+<rect x="92" y="554" width="176" height="20" rx="10" class="pill" stroke-width="1"/>
+<text x="180" y="567.5" font-size="10.5" font-weight="600" text-anchor="middle" class="mute">Stale-While-Revalidate (SWR)</text>
+
+<!-- Upstash Redis KV Storage -->
+<rect x="20" y="590" width="320" height="96" rx="12" class="group-redis" stroke-width="1.25"/>
+<text x="180" y="610" font-size="11.5" font-weight="700" text-anchor="middle" class="t-group-redis">Upstash Redis KV Storage</text>
+
+<rect x="34" y="620" width="141" height="24" rx="6" class="box-redis" stroke-width="1"/>
+<text x="104.5" y="636" font-size="11" font-weight="500" text-anchor="middle" class="t-redis">Repo Snapshot IDs</text>
+
+<rect x="185" y="620" width="141" height="24" rx="6" class="box-redis" stroke-width="1"/>
+<text x="255.5" y="636" font-size="11" font-weight="500" text-anchor="middle" class="t-redis">Content Hashes</text>
+
+<rect x="34" y="651" width="141" height="24" rx="6" class="box-redis" stroke-width="1"/>
+<text x="104.5" y="667" font-size="11" font-weight="500" text-anchor="middle" class="t-redis">Distributed Locks</text>
+
+<rect x="185" y="651" width="141" height="24" rx="6" class="box-redis" stroke-width="1"/>
+<text x="255.5" y="667" font-size="11" font-weight="500" text-anchor="middle" class="t-redis">Grace Window</text>
+
+<!-- Background Refresh Row -->
+<rect x="20" y="708" width="144" height="58" rx="10" class="box-neutral" stroke-width="1.25"/>
+<text x="92" y="733" font-size="12" font-weight="600" text-anchor="middle" class="t-neutral">Vercel Schedule</text>
+<text x="92" y="750" font-size="10.5" text-anchor="middle" class="s-neutral">Tier 2 Refresh</text>
+
+<path d="M164 737 L192 737" class="ln" stroke-width="1.5" marker-end="url(#m)"/>
+
+<rect x="194" y="708" width="146" height="58" rx="10" class="box-sched" stroke-width="1.25"/>
+<text x="267" y="733" font-size="11.5" font-weight="700" text-anchor="middle" class="t-sched">SWR Background Sync</text>
+<text x="267" y="750" font-size="10.5" text-anchor="middle" class="s-sched">Updates Tier 2 snapshot</text>
+</svg>

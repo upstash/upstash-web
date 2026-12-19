@@ -480,6 +480,13 @@ export const authors: Record<
     title: "Support Manager @Upstash",
     image: "ozan.jpg",
   },
+  aryan: {
+    name: "Aryan Chaurasia",
+    title: "Founding Engineer @House of Edtech (Guest Author)",
+    twitter: "thehungrybird_",
+    website: "https://aryn.tech/",
+    image: "aryan.png",
+  },
 };
 
 /**
