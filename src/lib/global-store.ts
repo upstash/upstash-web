@@ -32,12 +32,16 @@ export const useGlobalStore = create(
     }),
     {
       name: "global-store",
-      version: 3,
+      version: 4,
       // v3: UK and Swiss visitors used to be granted consent without a banner,
       // and an automatic grant can't be told from an Accept, so every earlier
       // grant (and v1's boolean) goes back to pending and is asked again.
+      // v4: the December 2026 terms update shows the terms notice once more.
       migrate: (state, version) => {
-        const persisted = state as GlobalStore;
+        const persisted = {
+          ...(state as GlobalStore),
+          isTermsUpdateAcknowledged: false,
+        };
         if (version < 3 && persisted.cookieConsent !== "pending-eu") {
           return { ...persisted, cookieConsent: "pending" };
         }

@@ -93,29 +93,18 @@ export const NoticeBanner = () => {
       <p className="leading-snug">
         {showCookies && showTerms ? (
           // Folded into one sentence so the banner stays a single line:
-          // "updated" carries the terms notice. This is the widest the banner
-          // ever gets (~846px) and is what md:max-w below is sized around; it
-          // wraps to two lines under roughly 900px, where there is genuinely
-          // no room for it.
+          // "updated" carries the terms notice.
           <>
             We use cookies to improve your experience. Read our updated{" "}
-            <PolicyLink href="/trust/terms.pdf">Terms</PolicyLink>,{" "}
-            <PolicyLink href="/trust/privacy.pdf">Privacy Policy</PolicyLink>{" "}
-            and{" "}
-            <PolicyLink href="/trust/dpa.pdf">
-              Data Protection Agreement
-            </PolicyLink>
-            .
+            <PolicyLink href="/trust/terms.pdf">Terms of Service</PolicyLink>{" "}
+            and our{" "}
+            <PolicyLink href="/trust/privacy.pdf">Privacy Policy</PolicyLink>.
           </>
         ) : showTerms ? (
           <>
-            Our <PolicyLink href="/trust/terms.pdf">Terms</PolicyLink>,{" "}
-            <PolicyLink href="/trust/privacy.pdf">Privacy Policy</PolicyLink>{" "}
-            and{" "}
-            <PolicyLink href="/trust/dpa.pdf">
-              Data Protection Agreement
-            </PolicyLink>{" "}
-            have been updated
+            Our{" "}
+            <PolicyLink href="/trust/terms.pdf">Terms of Service</PolicyLink>{" "}
+            have been updated.
           </>
         ) : (
           <>
