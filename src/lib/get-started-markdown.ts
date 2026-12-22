@@ -177,5 +177,6 @@ export const GET_STARTED_MARKDOWN = [
   "",
   "- Docs: https://upstash.com/docs/introduction (every page is listed in https://upstash.com/docs/llms.txt)",
   "- Agent resources: https://upstash.com/docs/agent-resources/overview",
-  "- Need a Redis database before the user has an account? `POST https://upstash.com/start-redis` for a free one with no signup (it lasts 3 days unless claimed). `GET` the same URL for instructions.",
+  "- Need a Redis database before the user has an account? `POST https://upstash.com/start-redis`, or run `npx -y upstash@latest start-redis`, for a free one with no signup (it lasts 3 days unless claimed). `GET` the same URL for instructions.",
+  "- Optional, for scripts, CI or clients without MCP: the `upstash` CLI (`npm i -g upstash`, then `upstash --help`) manages Redis, Vector, Search, QStash and Blob. When the MCP server is connected, use that instead. The CLI has its own sign-in: the user runs `upstash login` with a Developer API key. Docs: https://upstash.com/docs/agent-resources/cli",
 ].join("\n");
