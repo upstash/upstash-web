@@ -1,0 +1,279 @@
+---
+authors: [aryan]
+slug: cutting-pr-review-latency-box-snapshots-cli-harness
+title: "Cutting PR Review p95 from 24m to <3m with Box Snapshots and fx"
+description: "Rebuilding our automated GitHub PR reviewer with a custom fx CLI harness and two-tier Box snapshots cut p95 latency over 8x and active CPU by 35%."
+tags: [box, redis, agents, ai, webhook]
+---
+
+At House of Edtech, we built Proton, an automated GitHub agent that runs across our repos. It turns Slack mentions into GitHub issues, posts async evening standups, syncs project boards, and reviews every pull request once it leaves draft.
+
+Sending a raw GitHub patch to an LLM is fine for catching typos, and pretty useless for the bugs that actually wake someone up at 2 AM. Those bugs usually live just outside the diff: broken callers in other files, unauthenticated routes, mismatched dependency versions. To catch them, the reviewer needs its own machine with a real git checkout, grep, and full file reads. Since PR branches carry untrusted code, none of that can run inside our webhook server.
+
+<Frame>
+  <picture>
+    <source
+      media="(max-width: 639px)"
+      srcSet="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-overview-mobile.svg"
+      width="360"
+      height="690"
+    />
+    <img
+      src="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-overview.svg"
+      alt="Proton PR review pipeline overview on Upstash Box"
+      width="800"
+      height="426"
+      className="mx-0 block h-auto w-full max-w-none rounded-none md:mx-0 md:w-full"
+    />
+  </picture>
+</Frame>
+
+<span data-image-caption="">Proton PR review pipeline on Upstash Box</span>
+
+That's why we built our PR reviewer on [Upstash Box](https://upstash.com/docs/box/overall/quickstart). Each review gets an isolated Linux container, checks out the pull request, runs a coding agent, and posts inline review threads plus a summary verdict in one API call. With serverless webhooks, our workflow kicks off the run, suspends at zero compute cost while the agent works, and wakes back up when the sandbox finishes.
+
+From week one, the reviewer caught real bugs. On larger repos, though, p95 end-to-end review time crept up to 24 minutes, right against standard workflow ceilings, with an annoying tail of dropped runs and state collisions.
+
+We spent a weekend keeping our review philosophy (based on [Matt Pocock's two-axes code review skill](https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review), which separates repo standards and Fowler code smells from spec compliance) while swapping out two layers underneath it:
+
+1. Replacing heavy built-in agent harnesses inside the container with a lightweight CLI agent ([fx](https://fx.sh)) over a [custom server-sent events protocol](https://upstash.com/docs/box/overall/custom-agent).
+2. Replacing cold repository checkouts with a two-tier [container snapshot](https://upstash.com/docs/box/overall/snapshots) cache coordinated in [Upstash Redis](https://upstash.com/docs/redis/overall/getstarted).
+
+On the exact same large repos, p95 review latency dropped from 24 minutes to under 3 minutes, and active container CPU dropped 35%. Since Box uses [active CPU rather than wall-clock billing](/blog/ai-sandbox-pricing-active-cpu-vs-wall-clock), waiting on model tokens doesn't burn compute, so a 35% CPU drop also cuts Box compute cost per review by 35%.
+
+## Why our first version took 24 minutes at p95
+
+Our original version used the built-in OpenCode agent harness routed through an AI Gateway, with an MCP search integration attached for docs lookups. After a week of digging through slow traces and retry patches, four problems were piling on top of each other.
+
+<Frame>
+  <picture>
+    <source
+      media="(max-width: 639px)"
+      srcSet="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-v1-before-mobile.svg"
+      width="360"
+      height="716"
+    />
+    <img
+      src="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/proton-v1-before.svg"
+      alt="Proton v1 pre-optimization PR review architecture"
+      width="800"
+      height="494"
+      className="mx-0 block h-auto w-full max-w-none rounded-none md:mx-0 md:w-full"
+    />
+  </picture>
+</Frame>
+
+<span data-image-caption="">Proton v1 before optimization: cold clones, OpenCode, and host-side repair polling</span>
+
+### Paying the full cold-start clone tax on every PR (and twice on retries)
+
+Every review provisioned a blank container, minted a short-lived GitHub App installation token, cloned the full base branch over HTTPS, fetched the target PR head, scrubbed credentials, and started the agent.
+
+Nobody noticed on small repos. On large monorepos, cloning over HTTPS and indexing packfiles ate minutes before the model saw a single line of code. Worse, our retry loop intentionally creates a brand-new Box per attempt so a wedged container never poisons attempt 2. Any transient failure meant cloning the entire monorepo from scratch a second time.
+
+### Harness footprint and soft prompt guardrails
+
+OpenCode got us to v1 quickly alongside the two-axes review framing. Inside a container under heavy repo load, though, it carried a heavier CPU and memory footprint and didn't expose a hard turn cap in `OpenCodeAgentOptions`. (In [Upstash's coding agent benchmark](/blog/claude-code-vs-opencode-vs-pi-vs-fx), OpenCode used 5.7 s of median CPU and 573 MiB of peak memory on a PR review, compared with 1.3 s and 22 MiB for fx.)
+
+To keep runs under our 30-minute timeout, we'd already flattened sub-agent orchestration down to a single diff-focused pass, stripped out `thinkingBudget` overrides after hitting provider wrapper mismatches on AI Gateway, and resorted to begging the model in plain English ("Work alone and keep the run lean: do NOT spawn sub-agents"). Prompt instructions are suggestions, not guardrails. On sprawling PRs, the agent still wandered across dozens of unrelated files and burned 20+ minutes.
+
+### No `responseSchema` contract on fire-and-forget webhooks
+
+In interactive examples, getting structured JSON out of Upstash Box is one option away: pass a Zod `responseSchema` to `box.agent.run({ prompt, responseSchema })`. That works because the caller holds an HTTP stream open until the run finishes.
+
+In an event-driven GitHub App on Vercel, keeping a serverless function open for 20 minutes defeats the whole point of async workflows. Proton creates a resume URL with Vercel Workflow's `createWebhook()` and passes `webhook: { url }` to `box.agent.run()`. In webhook mode, `responseSchema` isn't enforced for you, and OpenCode regularly mixed reasoning prose into its final message.
+
+We worked around this by asking the agent to write `/workspace/home/proton-review.json` and reply "Done", scanning balanced `{...}` blocks on the host, and falling back to a second synchronous `runBoxAgent` call (`repairReviewResult`) whenever JSON parsing failed.
+
+### Box run-state collisions and disguised credit errors
+
+That host-driven repair call brought its own failure mode. Whenever a workflow step retried or `repairReviewResult` fired before the Box finished settling its previous run, Upstash Box rejected the call with "Box cannot start a run in its current state". We ended up maintaining `box.listRuns()` polling loops (`waitForBoxIdle` and `waitForNewAgentRun`) just to sequence retries safely.
+
+To top it off, when AI Gateway ran out of credits, OpenCode sometimes printed the upstream quota error as normal assistant prose and exited completed. Without explicit checks for credit error strings inside assistant text, Proton would dutifully feed "Insufficient credits" into the JSON repair pass.
+
+## Choosing `Agent.Custom` + `fx.sh` over host-side harnesses
+
+Once you start looking at lightweight CLI agents built for sandboxes, the fit is obvious. A native binary like [fx](https://fx.sh) starts fast (5 ms to first model request in Upstash's benchmark, vs. 785 ms for OpenCode), supports prompt caching, gives you tight tool permissions, and ships with built-in web search and fetch, so you don't need a heavy host-side orchestrator.
+
+We weighed three ways to wire the agent into the Box:
+
+| Approach | Webhook suspension | Secret boundary | Snapshot reuse | Verdict |
+| --- | --- | --- | --- | --- |
+| `box.exec.command("fx ask ...")` | No (blocks HTTP up to 10m) | Key in container environment | Yes | Loses zero-wait workflow suspension |
+| `@ai-sdk/harness-fx` on Vercel host | No (host drives loop) | Key stays on host | Needs custom RPC adapter | Holds serverless function open |
+| Custom Agent SSE Protocol | Yes (`box.agent.run({ webhook })`) | Key in container environment + strict shell deny | Yes (baked into Tier 1) | Shipped |
+
+Upgrading to the latest Upstash Box SDK gave us [custom agent protocols](https://upstash.com/docs/box/overall/custom-agent), creating sandboxes from snapshots, and programmatic snapshot deletion. (If you want to push secret isolation further, Box also supports [Attach Headers](https://upstash.com/docs/box/overall/attach-headers) to inject keys outside the container and [network policies](https://upstash.com/docs/box/overall/network-policy) to lock down egress.)
+
+With a custom agent protocol (`box-sse-v1`), Box invokes your executable inside the container with `-p "<prompt>" --model "<model>" --stream` (plus `--session "<session-id>"` when resuming) and reads Server-Sent Events from `stdout`:
+
+```txt
+event: text
+data: {"text":"Reviewing diff..."}
+
+event: done
+data: {"output":"{\"verdict\":\"approve\",\"comments\":[]}","session_id":"session-1"}
+```
+
+From the workflow's perspective, it behaves just like a built-in harness: the function suspends right away, the container streams tool logs, and a POST webhook fires when the process exits.
+
+## Locking down the CLI and repairing JSON inside the container
+
+Writing a small custom harness script for `fx.sh` (about 450 lines of zero-dependency JS) avoids installing `@upstash/box` in the Tier 1 image just for the SDK's `runCustomHarness()` helper, and lets us trade fragile prompt rules for actual config-level limits.
+
+### Deterministic tool and shell permissions
+
+Before spawning the agent CLI, the harness creates a temporary directory and writes a locked settings file for review mode (with output simplified to `/workspace/review.json`):
+
+```ts
+export function buildAgentSettings() {
+  return {
+    provider: "gateway",
+    permission_mode: "auto",
+    permission: {
+      read: "allow", glob: "allow", grep: "allow",
+      subagent: "deny", install_skill: "deny",
+      edit: { "*": "deny", "/workspace/review.json": "allow" },
+      bash: {
+        "*": "deny",
+        "git diff*": "allow",
+        "git log*": "allow",
+        "git show*": "allow",
+        "git merge-base*": "allow",
+      },
+    },
+  };
+}
+```
+
+Sub-agent fan-out is blocked in two places: sub-agent permissions are set to `deny`, and we run the CLI with session persistence turned off (`--no-save`). Because many agent binaries need saved sessions to spawn sub-agents, disabling session saving makes fan-out impossible at the CLI level no matter what the model tries.
+
+Shell and file writes are just as tight. The reviewer can read files, run native search tools, execute read-only git commands (`diff`, `log`, `show`, `merge-base`), and write to the review output file. Everything else, including package installs or repo build scripts, gets denied immediately. A hard step limit (`max_agent_steps=40`) caps how many turns the agent can spend exploring, and built-in web search let us drop our external MCP search integration completely.
+
+### Validating and repairing JSON before `event: done`
+
+Because the harness wraps the CLI inside the container, our workflow never has to wake up to broken JSON. As soon as the agent exits, the wrapper checks the exit status and scans for upstream quota or auth error strings before touching repair logic—if the provider is out of credits, it emits `event: error` immediately instead of asking a repair pass to turn `"Insufficient credits"` into a review verdict.
+
+Otherwise, it validates the output file. If the model returned prose instead of schema-valid JSON, the wrapper runs one repair pass inside the same container before emitting `done`:
+
+```ts
+let validReview = tryExtractValidReview(readFileIfPresent(reviewOutputPath));
+if (!validReview) {
+  const repair = await invokeFxAsk({ mode: "review", maxSteps: 4, prompt: buildRepairPrompt(rawAssistantOutput) });
+  validReview = tryExtractValidReview(repair.output);
+}
+if (!validReview) {
+  await emit("error", { message: "Review output failed schema validation" }, write);
+  return;
+}
+const canonicalJson = JSON.stringify(validReview);
+await emit("done", { output: canonicalJson, session_id: sessionId }, write);
+```
+
+Moving validation inside the container killed off external repair passes and polling loops. By the time the completion webhook hits our server, the payload is already canonical JSON.
+
+Pointing the Box at that harness script only takes a few lines:
+
+```ts
+export function buildFxAgentConfig(rawModel?: string): AgentConfig {
+  return {
+    harness: Agent.Custom,
+    model: boxModel(rawModel), // e.g. "anthropic/claude-sonnet-5-5"
+    customHarness: {
+      command: "node",
+      args: ["/home/boxuser/harness.mjs"],
+      protocol: "box-sse-v1",
+    },
+  };
+}
+```
+
+## Two-tier container snapshots with stale-while-revalidate caching
+
+<Frame>
+  <picture>
+    <source
+      media="(max-width: 639px)"
+      srcSet="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/two-tier-snapshot-cache-mobile.svg"
+      width="360"
+      height="794"
+    />
+    <img
+      src="/blog/cutting-pr-review-latency-box-snapshots-cli-harness/two-tier-snapshot-cache.svg"
+      alt="Two-tier container snapshot cache architecture with Upstash Redis SWR"
+      width="824"
+      height="626"
+      className="mx-0 block h-auto w-full max-w-none rounded-none md:mx-0 md:w-full"
+    />
+  </picture>
+</Frame>
+
+<span data-image-caption="">Two-tier container snapshot caching coordinated with Upstash Redis SWR</span>
+
+Container snapshots capture the full disk state, so new sandboxes boot in seconds and concurrent PR reviews can all restore from the same baseline. We split caching into two tiers coordinated in Upstash Redis:
+
+### Tier 1: Base toolchain snapshot
+
+Tier 1 pre-installs the pinned agent CLI release, skills, and harness scripts with no secrets on disk. The cache key includes a SHA-256 fingerprint of those artifacts, so deploys automatically invalidate old snapshots:
+
+```ts
+export function computeToolchainFingerprint(version = fxVersion()): string {
+  return createHash("sha256")
+    .update(`fx:${version}\n`)
+    .update(renderFxHarnessScript())
+    .digest("hex").slice(0, 16);
+}
+```
+
+### Tier 2: Per-repo git snapshot and delta fetches
+
+Tier 2 restores from Tier 1, clones the default branch, and saves a snapshot for that repo. When a PR comes in, the Box restores from the repo snapshot if one exists, falls back to the toolchain snapshot, or cold starts on the very first run. Retries skip the repo snapshot so a bad run can't poison the cache.
+
+A single exec call prepares the workspace by fetching the PR delta, scrubbing credentials, and pre-computing diff stats into the prompt so the agent has the full diff on turn 1.
+
+### Redis state and garbage collection
+
+We use stale-while-revalidate to keep review latency minimal: if a snapshot is older than 24 hours, PR reviews still restore from it right away while Vercel schedules refresh Tier 2 in the background behind a distributed lock. We keep retired snapshot IDs in a grace-window queue before batch-deleting them so in-flight reviews never break mid-restore.
+
+### Hardening snapshots and untrusted PRs
+
+Because snapshots persist the filesystem and get shared across PRs, we treat both snapshot creation and PR checkout as untrusted boundaries:
+
+- **Keep secrets out of git remotes and snapshots:** Installation tokens are passed via transient HTTP headers rather than embedded in clone URLs, and credentials are scrubbed before saving a snapshot.
+- **Re-apply runtime policies on every restore:** Upstash Box snapshots don't inherit `attachHeaders`, `networkPolicy`, or direct agent `apiKey` values, so pass them again whenever restoring a sandbox from a snapshot.
+- **Disable auto-loaded repo context configs:** Turning off automatic instruction loading prevents a PR branch from sneaking prompt overrides into the reviewer.
+
+## Results and what sub-3-minute warm Boxes unlocked next
+
+Once the CLI agent and snapshots held up in production, we deleted the old fallback flags, MCP config, and host-side repair polling. Now there's just one codepath.
+
+| Metric | Before (v1) | After (v2) | Impact |
+| --- | --- | --- | --- |
+| **p95 review time** (large repos) | 24 min | **&lt;3 min** | **>8× faster** |
+| **Headroom at p95** (30 min timeout) | 6 min | **>27 min** | **>4.5× buffer** |
+| **Active Box CPU** | Baseline | **−35%** | **35% lower compute cost** |
+
+The 35% active CPU drop measures Box container compute specifically, separate from LLM token spend.
+
+Under the hood, five changes drove those numbers:
+
+| Area | Before (v1) | After (v2) |
+| --- | --- | --- |
+| **Workspace setup** | Cold container + full HTTPS clone | Snapshot restore + single `exec` delta fetch |
+| **Tool & shell guardrails** | Soft prompt rule (`do NOT spawn sub-agents`) | Config `deny` rules, `--no-save`, `max_agent_steps=40` |
+| **JSON schema repair** | Host-driven second run + `listRuns()` polling | In-Box 4-step repair before `event: done` |
+| **Quota & auth errors** | Printed as prose, fed into JSON repair | Caught on exit; emits `event: error` |
+| **Docs & web lookup** | External MCP search server | Built-in agent web search and fetch |
+
+Turning a 24-minute flaky job into a sub-3-minute reliable one changed what we felt okay running on every PR. While reviews were slow and brittle, we kept the scope as small as possible. Within 48 hours of shipping warm snapshots and the custom harness, we added an expansion we'd been holding back: code quality as a blocking finding category alongside correctness, security, performance, and testing. The reviewer now calls out redundant null checks on guaranteed types, error-swallowing try/catch clutter, single-use wrapper indirection, narrating comments, and mock-only tautological tests, and requests changes when unnecessary complexity shows up in a diff.
+
+## Takeaways for building automated review sandboxes
+
+If you're moving a coding or review agent from a local script to an event-driven production workflow on sandboxes, four choices made the biggest difference for us:
+
+1. Use a custom streaming agent protocol when you want your own CLI binary without giving up async webhooks. A thin wrapper inside the container gives you locked-down tool permissions and schema validation while letting your serverless functions sleep.
+2. Split base toolchain snapshots from per-repo snapshots, and hash the toolchain layer in Redis so deploys invalidate stale base images without manual cleanup.
+3. Keep snapshot creation off the hot path. Restore from slightly stale snapshots with a delta fetch, refresh in the background on a schedule behind a lock, and hold retired snapshot IDs in a grace window before deleting them so you avoid both slow PRs and restore races.
+4. Treat every PR branch as hostile input. Pass installation tokens through transient headers instead of remote URLs, scrub credentials before snapshotting, re-apply `attachHeaders` and `networkPolicy` on restore, turn off auto-loaded repo context configs, and enforce read-only shell and edit rules in the harness config instead of hoping the prompt holds.
+
+If you want to build something similar, start with the [Upstash Box quickstart](https://upstash.com/docs/box/overall/quickstart), the [custom agent harness docs](https://upstash.com/docs/box/overall/custom-agent), or the [code review agent guide](https://upstash.com/docs/box/guides/code-review-agent).
