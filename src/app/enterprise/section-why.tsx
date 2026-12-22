@@ -130,7 +130,7 @@ const WHY = [
     desc: (
       <>
         Protect your data with robust encryption, access control lists (ACL),
-        and compliance with industry standards like GDPR, SOC 2, HIPAA and ISO
+        and compliance with industry standards like GDPR, SOC 2 and ISO
         27001.
       </>
     ),

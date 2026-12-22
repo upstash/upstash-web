@@ -94,11 +94,12 @@ export const FEATURES = [
 
   {
     icon: <IconShield className="size-4 md:size-6" stroke={1.5} />,
-    title: <>SOC2 and HIPAA</>,
+    title: <>SOC 2 and HIPAA</>,
     desc: (
       <>
-        Ensure the privacy and security of your data with SOC2 and
-        HIPAA-compliant infrastructure.
+        Upstash offers SOC 2 reporting. HIPAA support for Upstash Redis requires
+        a signed Business Associate Agreement (BAA) and HIPAA enablement for
+        each database.
       </>
     ),
   },

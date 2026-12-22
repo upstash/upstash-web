@@ -43,7 +43,7 @@ export default function PricingTableEnterprise() {
           </li>
           <li className="flex items-center gap-1">
             <IconCircleCheckFilled size={20} className="fill-amber-600" />
-            HIPAA Compliance
+            HIPAA support (signed BAA and per-database enablement required)
           </li>
         </ul>
       </div>

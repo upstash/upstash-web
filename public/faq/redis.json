@@ -82,7 +82,7 @@
     },
     {
       "question": "What is included in Enterprise subscription?",
-      "answer": "Enterprise includes all Prod Pack features for all your databases. It also includes dedicated professional support, a dedicated technical account manager, unlimited databases, HIPAA compliance, VPC peering, SSO integration, and custom monthly or annual contract options."
+      "answer": "Enterprise includes all Prod Pack features for all your databases. It also includes dedicated professional support, a dedicated technical account manager, unlimited databases, VPC peering, SSO integration, and custom monthly or annual contract options. HIPAA support for Upstash Redis requires a signed Business Associate Agreement (BAA) and HIPAA enablement for each database."
     },
     {
       "question": "How is the Enterprise subscription priced?",

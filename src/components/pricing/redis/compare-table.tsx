@@ -1155,7 +1155,7 @@ export default function CompareTable({
         </tr>
 
         <tr>
-          <th className="px-0 text-left font-normal">HIPAA Compliance</th>
+          <th className="px-0 text-left font-normal">HIPAA support (BAA and setup required)</th>
           {/**/}
           <Col plan={showFree}>
             <CompareValue type="boolean" valid={false} />

@@ -347,9 +347,12 @@ export default function FAQ() {
           </p>
           <p className="mt-4">
             It also includes dedicated professional support, a dedicated
-            technical account manager, unlimited databases, HIPAA compliance,
-            VPC peering, SSO integration, and custom monthly or annual contract
-            options.
+            technical account manager, unlimited databases, VPC peering, SSO
+            integration, and custom monthly or annual contract options.
+          </p>
+          <p className="mt-4">
+            HIPAA support for Upstash Redis requires a signed Business Associate
+            Agreement (BAA) and HIPAA enablement for each database.
           </p>
         </AccordionContent>
       </AccordionItem>

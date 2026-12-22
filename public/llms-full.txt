@@ -106,7 +106,7 @@ For high-volume, compliance-sensitive, or custom-contract workloads across all p
 - All Prod Pack features for all resources
 - Dedicated professional support + technical account manager
 - Unlimited databases/resources
-- HIPAA compliance
+- HIPAA support for Upstash Redis requires a signed Business Associate Agreement (BAA) and HIPAA enablement for each database. See [Managing Healthcare Data](https://upstash.com/docs/redis/help/managing-healthcare-data).
 - VPC peering / AWS PrivateLink
 - SAML SSO
 - Custom monthly or annual contracts

@@ -81,8 +81,8 @@ export const FEATURES: SectionFeaturesProps = {
     },
     {
       icon: <IconShieldLock className="size-5" stroke={1.5} />,
-      title: "Secure by default",
-      desc: "TLS encryption, encryption at rest, IP allowlists, and SOC2 / HIPAA compliance.",
+      title: "Security and compliance",
+      desc: "TLS, encryption at rest, IP allowlists, and SOC 2. HIPAA support requires Enterprise, a signed BAA, and per-database enablement.",
     },
     {
       icon: <IconArrowsMaximize className="size-5" stroke={1.5} />,
