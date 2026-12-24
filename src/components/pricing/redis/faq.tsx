@@ -109,9 +109,9 @@ export default function FAQ() {
           Are databases faster in higher plans?
         </AccordionTrigger>
         <AccordionContent>
-          Ops/sec limits are the same in the initial plans, while higher plans
-          increase throughput and other limits. There is no performance
-          difference between plans as long as you stay within the limits.
+          Higher plans have higher ops/sec and other limits. There is no
+          performance difference between plans as long as you stay within the
+          limits.
         </AccordionContent>
       </AccordionItem>
 
