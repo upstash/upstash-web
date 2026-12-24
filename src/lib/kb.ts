@@ -1,7 +1,7 @@
 import { allPosts } from "@content";
 import { DateTime } from "luxon";
 import { cache } from "react";
-import { getApiArticles, type KbArticle } from "./kb-api";
+import { getApiArticle, getApiArticles, type KbArticle } from "./kb-api";
 import { KB_CONTENT_UPDATES } from "./kb-updates";
 
 export type { KbArticle, KbAuthor } from "./kb-api";
@@ -47,15 +47,13 @@ export const getKbArticles = cache(async () =>
 );
 
 export async function getKbArticle(slug: string) {
-  const articles = await getKbArticles();
-  return articles.find((article) => article.slug === slug) ?? null;
+  const article = await getApiArticle(slug);
+  return article && !blogSlugOf(article) ? article : null;
 }
 
 // The blog post /kb/<slug> stands for, when the article is on the blog.
 export async function kbBlogSlug(slug: string) {
-  const article = (await getApiArticles()).find(
-    (article) => article.slug === slug,
-  );
+  const article = await getApiArticle(slug);
   return article ? blogSlugOf(article) : null;
 }
 
