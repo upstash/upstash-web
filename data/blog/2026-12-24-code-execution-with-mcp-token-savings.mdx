@@ -1,0 +1,165 @@
+---
+authors: [alitarik]
+slug: code-execution-with-mcp-token-savings
+tags: [box, mcp, agents, ai]
+title: "Code execution with MCP: we measured the token savings"
+description: We ran 342 agent runs on Claude Sonnet 5.5 and Opus 5.5. Code in a sandbox cost about 95% less than data in context or raw tool results, and it was right every time.
+---
+
+Say an agent needs to calculate the sum of a column in a 30,000-row CSV. It has two options: ingest those rows into its context and calculate the sum, or write five lines of Python and ingest only the answer. The first option will use more tokens for every row and make the agent’s answer wrong at some point.
+
+Anthropic showed in its post on [code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) how it reduced the tokens needed for a workflow from 150,000 to 2,000. But we wanted some data on common data-related questions, so we ran 342 agent runs across Claude Sonnet 5.5 and Claude Opus 5.5. We fed the model the same data in four different ways.
+
+What we found was that in those where the model wrote code to be executed in a sandbox, the run used around 95% less cost than when the data was fed to the model context. In those 90 runs, the agent got the answer right every time, whereas when the data was fed to the context, the model was wrong more than a third of the time.
+
+## How we ran the benchmark
+
+We implemented a small agent loop with the Claude Messages API and used it with prompt caching (as is the case with coding agents) to answer a single question (one with an exact answer).
+
+We tested three types of questions:
+
+1. **Sales:** based on a CSV of orders, determine the region with the most revenue in Q3, and the product with the most units sold.
+2. **Logs:** based on an application log, find the three most frequent error codes, and the service with the most errors.
+3. **CRM:** based on customer and order data available behind an API, find the total paid order amount of customers in Germany who signed up in 2025.
+
+For each, we used three data sizes: 300, 3,000, and 30,000 rows for the sales and logs tasks, and 30, 300, and 3,000 customers for the CRM task.
+
+We used a seeded random data generator to generate the data, so we knew the answer and could verify the answer for each run.
+
+The model got the data in one of four ways:
+
+| Mode | What the model gets |
+| --- | --- |
+| Context | The whole dataset pasted into the prompt |
+| Raw tools | Tools that return raw data, like a typical MCP server: read 1,000 lines of the file, list customers page by page, get one customer's orders |
+| Query tools | Tools built for the data: a read-only SQL tool over the table, or a customer search with filters |
+| Code in a sandbox | One tool that runs Python in an [Upstash Box](https://upstash.com/docs/box/overall/quickstart) with the data files in it. Only the script's output comes back |
+
+We ran each task, size, and mode 5 times for each model, with the exception of pasting the largest datasets into the prompt ($1.75-$3.50/run, with almost total failure) which we ran twice. For prices we calculated using the list price for [Sonnet 5.5 and Opus 5.5](https://platform.claude.com/docs/en/about-claude/pricing), factoring in cache reads and writes.
+
+## Does code execution with MCP reduce token usage?
+
+Yes. On average, the code generation Sonnet 5.5 run costs $0.012 compared with $0.25 (context data) and $0.20 (tool raw). That’s around 95% cheaper and, in our runs, all correct.
+
+Here is the average per run across all tasks and sizes:
+
+| Mode | Sonnet 5.5 cost | Opus 5.5 cost | Input tokens (Sonnet median) | Correct (both models) |
+| --- | --- | --- | --- | --- |
+| Context | $0.247 | $0.594 | 62,615 | 63% |
+| Raw tools | $0.204 | $0.566 | 34,435 | 62% |
+| Query tools | $0.021 | $0.047 | 3,370 | 99% |
+| Code in a sandbox | **$0.012** | **$0.034** | 5,161 | **100%** |
+
+Now, the total tokens are dependent on dataset size for the context and raw tools modes, so the more data we added, the more tokens the models read. One run was up to 698,000 tokens for putting the data in context at the largest size and up to 3.3 million tokens for using raw tool calls on Opus. That second run stopped at our input limit for a run.
+
+![](https://cdn.bydefault.so/image-lFbJHNzqoBnLnOQh9wr7c.png)
+
+But for Sonnet code runs, the number of input tokens read was between 3,300 and 11,700 whether the data file had 300 rows or 30,000. Sonnet code runs only have to read its code and the code’s output, which is independent of the dataset size. So Sonnet code runs are fixed cost even as the dataset grows.
+
+## Raw tool results fail before they get expensive
+
+For the test cases with 300 rows, all modes found the correct answer most of the time. For larger cases (3,000 rows) the model failed in three different ways:
+
+- **The model ran out of output:** For cases where the model had 3,000 rows in its context window (or in the raw output of its tool), the model attempted to sum up the rows in its output. However, it regularly hit the output token limit (16,000 tokens) before arriving at an answer. Out of the 28 times this happened, each run was costing $0.17 to $0.76 with no useful output.
+- **The model gave up:** For cases with 30,000 rows in a file, accessible only through a tool that outputs 1,000 lines at a time, the model regularly gave up. It would read the first 1-4 pages, and then output an empty answer, rather than the 30 tool calls it would have required to read the entire file.
+- **The model could not access the data:** The 30,000 line log file was more than 1 million tokens, and larger than the [1M-token context window](https://platform.claude.com/docs/en/about-claude/pricing) for both models. The API rejected the request before any model saw it.
+
+Here is how many runs gave the right answer at each size, for both models together. For the CRM task, the sizes are 30, 300 and 3,000 customers:
+
+| Mode | 300 rows | 3,000 rows | 30,000 rows |
+| --- | --- | --- | --- |
+| Context | 28/30 | 14/30 | 3/12 |
+| Raw tools | 30/30 | 16/30 | 10/30 |
+| Query tools | 29/30 | 30/30 | 30/30 |
+| Code in a sandbox | 30/30 | 30/30 | 30/30 |
+
+![](https://cdn.bydefault.so/image-gFdVzyi5xycm8xFWvTEHD.png)
+
+Raw tools succeeded in the largest CRM task, where the model used pagination to enumerate the customers and requested the orders customer by customer. It produced the correct answer in all 10 runs. For each run Opus consumed 1.6 to 1.7 million input tokens, spending $1.12 to $1.31. To answer the same question as code cost $0.03.
+
+## A good query tool gets you most of the way
+
+With the right MCP tool, we can put the intelligence into the database. Let the database aggregate rows and the model can just read the answer.
+
+We used a read-only SQL tool to answer the sales and logs questions with Sonnet. This worked about as well as with code; cost was around $0.01 per run at all sizes. The model generated a `GROUP BY` query and received a few rows back from the database.
+
+The difference shows up when the tool does not quite fit the question. Our CRM search tool could filter customers by country and year, but it could not total their orders. On the 3,000-customer task the model found 66 matching customers and then called the orders tool once for each of them, 67 tool calls in all:
+
+| Largest CRM task | Sonnet 5.5 | Opus 5.5 | Input tokens (Sonnet) |
+| --- | --- | --- | --- |
+| Raw tools | $0.547 | $1.236 | 675,000 |
+| Query tools | $0.114 | $0.224 | 24,000 |
+| Code in a sandbox | **$0.010** | **$0.031** | 4,000 |
+
+The problem is that the query tools only tell the story that they were built to answer. They cannot answer the next question, which code can.
+
+Here, code was 11 times less expensive than the query tools. This was because code looped over the customers and added up the orders, and the model read one number.
+
+## When code execution does not help
+
+The 7,000 token CRM dataset was small enough that the model could read it once and answer in one turn. When the model used the code interpreter, it took four to five turns. In each turn, the model has to resend its tools definition and conversation, which raises prices compared to the prompt-based data mode. At 30 customers, the CRM task costs $0.002 per Sonnet run with data pasted into the prompt, vs $0.014 with code.
+
+As we did our rounds back-to-back, the same prompt was often still in prompt cache, which is especially beneficial to the context mode. The first 30-customer, context-based run cost $0.019; the following four used the prompt cache and cost $0.002 each. The context numbers in this article are lower than first-time questioning would cost.
+
+Here is the median Sonnet cost on the smallest size of each task:
+
+| Smallest size | Context | Raw tools | Query tools | Code in a sandbox |
+| --- | --- | --- | --- | --- |
+| Sales, 300 rows | $0.087 | $0.079 | $0.009 | $0.016 |
+| Logs, 300 lines | $0.013 | $0.011 | $0.009 | $0.007 |
+| CRM, 30 customers | $0.002 | $0.005 | $0.006 | $0.014 |
+
+This reflects tasks that would require the model to perform math operations on a lot of rows; that is where using code starts getting cheaper early on. However, if the task is just to look something up from a small dataset, code is not cheaper, and only with tasks like sales, where even at 300 rows the model was writing out long sums in context by hand, did we find code to be five times cheaper.
+
+## Give your coding agent a sandbox with the Upstash MCP server
+
+Local execution of Python via a coding agent on your laptop works with this pattern now. What if we use a chat app like Claude or ChatGPT, which has no shell on our computer? What if we want to isolate code the model generates on top of untrusted data from our files and keys? What if we want to ask ten questions at once with ten sandboxes in parallel?
+
+The [Upstash MCP server](https://upstash.com/docs/agent-resources/mcp) provides any MCP client with a remote sandbox at `https://mcp.upstash.com/mcp` and OAuth authentication. The Box tools allow us to create a sandbox, run commands, work with git, and use public URLs for sandbox ports.
+
+Let’s focus on the tool `box_exec`, which runs a command in the box and waits for it, returning the output. This is enough to let us run `python3 -c` with a short script and then read only the printed output.
+
+[One command](https://upstash.com/get-started.md) installs the MCP server and the [Upstash skills](https://upstash.com/docs/agent-resources/skills) for your agent:
+
+```bash
+npx -y upstash@latest setup --claude --yes
+```
+
+It also takes `--codex`, `--cursor`, `--gemini`, `--vscode`, `--copilot` and `--opencode`. In Claude Code, the Upstash plugin bundles both parts:
+
+```bash
+claude plugin marketplace add upstash/skills
+claude plugin install upstash@upstash
+```
+
+The skills include `upstash-box-remote-work`, which tells the agent when to move work into a box and how to drive it through the MCP server. To make data work the default, add a short rule to your project's `CLAUDE.md` or `AGENTS.md`:
+
+```text
+When a task needs math, counts, joins or filters over more than a few hundred
+rows of data, do not read the data into the conversation. Load it into an
+Upstash Box, write a script that computes the answer, run it with box_exec,
+and print only the result.
+```
+
+Box can fetch its own data. This is done with a git clone or a curl inside the box; there is no need to pass raw rows through the model when getting data into the box either.
+
+[Pricing for Box is $0.10 per active CPU hour](https://upstash.com/pricing/box). There is no charge for memory. So, while waiting for the next turn, there is no charge for CPU.
+
+For example, a script that consumes full CPU time for 2 seconds costs $0.10 × 2 / 3,600, or approximately $0.00006.
+
+The free plan allows 5 CPU hours a month and up to 10 boxes running simultaneously.
+
+![](https://cdn.bydefault.so/image-LldJVi59LHs41TOwdn53m.png)
+
+*Upstash Box prices: Free, Pay as you go and Fixed plans*
+
+## Takeaways
+
+If you are building an AI agent to answer questions over some real data, use a code-based tool to be safe. You can give any MCP client such a tool in one command with Upstash MCP server.
+
+Across the 342 runs across Sonnet 5.5 and Opus 5.5:
+
+- When the data is small and question just requires lookup, pasting data as prompt is the most cost-effective.
+- When question can be answered by data-specific query tools, it costs about the same as executing code; however, it costs more when the tool doesn't have the necessary step.
+- When dataset gets large (3,000 rows), using context and raw tool both ran out of output tokens and returned empty string as answer; in addition, the log is too large to fit in 1M token size.
+- Running code in a sandbox (right in all 90 runs) is about 95% cheaper than using data in the context or raw tool per run.
