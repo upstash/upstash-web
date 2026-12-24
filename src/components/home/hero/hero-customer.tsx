@@ -3,9 +3,7 @@
 import Bg from "@/components/bg";
 import Container from "@/components/container";
 import { LogoBranch } from "@/components/customers/logo-branch";
-import { LogoClickfunnels } from "@/components/customers/logo-clickfunnels";
 import { LogoCustomerio } from "@/components/customers/logo-customerio";
-import { LogoDropee } from "@/components/customers/logo-dropee";
 import { LogoDubsh } from "@/components/customers/logo-dubsh";
 import { LogoFly } from "@/components/customers/logo-fly";
 import { LogoGitbook } from "@/components/customers/logo-gitbook";
@@ -271,30 +269,6 @@ const customers = [
         The ability to exceed the resident memory of the machine that Upstash
         has built opens up more possibilities, and allows reading and writing
         directly to Redis and skipping the middle-man
-      </>
-    ),
-  },
-  {
-    name: "ClickFunnels",
-    icon: <LogoClickfunnels height={18} />,
-    slug: "clickfunnels",
-    quote: (
-      <>
-        We've been working closely together on improving alerting across their
-        clusters, and it feels less like using a vendor and more like building
-        the future of edge infrastructure together.
-      </>
-    ),
-  },
-  {
-    name: "Dropee",
-    slug: "dropee",
-    icon: <LogoDropee height={30} className="translate-y-[-2px]" />,
-    quote: (
-      <>
-        Since day one we haven't had to worry about traffic peaks. The interface
-        is a pleasure to use and support has been amazing, especially when we
-        hit limits.
       </>
     ),
   },
