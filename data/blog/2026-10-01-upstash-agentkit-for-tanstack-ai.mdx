@@ -4,6 +4,7 @@ title: "Upstash AgentKit for TanStack AI: Persistence, Resumable Streams, and Me
 slug: upstash-agentkit-for-tanstack-ai
 tags: [redis, agents, tanstack]
 description: "A new Upstash AgentKit package for TanStack AI: chat persistence, resumable streams, distributed locks, long-term memory, tool caching, rate limiting, and RAG tools on one Upstash Redis database."
+updated: "2026-12-24"
 ---
 
 ## What is AgentKit for TanStack AI?
@@ -99,7 +100,9 @@ chat({
 
 The model also gets a `save_memory` tool for facts worth keeping, and each user message is stored too. Memory is shared across all of a user's threads, so something said last week can come up today.
 
-Recall runs inside the database with [Upstash Redis Search](https://upstash.com/docs/redis/search/introduction), which tolerates typos and needs no embeddings. The scope's `userId` should come from your auth session, not from the request body: it is what keeps one user's memories away from another's.
+Recall runs inside the database with [Upstash Redis Search](https://upstash.com/docs/redis/search/introduction), by keyword and by meaning. Redis computes the embeddings itself, so there is no embedding model to set up, and "Suggest a dinner place" can find "The user is vegetarian." even though they share no words. The scope's `userId` should come from your auth session, not from the request body: it is what keeps one user's memories away from another's.
+
+This also works next to an existing Postgres database. Your app data stays in Postgres, and the only link to the memories is the `userId`. TanStack AI has no built-in Postgres memory adapter, so storing memory there means writing one: a table, the `recall` and `save` methods, and a tool that lets the model save facts. Recall by meaning also needs a vector column and an embedding call for each save and search. `upstashMemory()` includes all of these.
 
 ## Tool caching
 

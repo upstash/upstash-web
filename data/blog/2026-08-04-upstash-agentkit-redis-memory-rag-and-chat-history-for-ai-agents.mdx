@@ -3,17 +3,29 @@ authors: [arda]
 title: "Upstash AgentKit: Redis Memory, RAG, and Chat History for AI Agents"
 slug: upstash-agentkit-redis-memory-rag-and-chat-history-for-ai-agents
 tags: [redis, agents, vercel, eve]
+updated: "2026-12-24"
 ---
 
 ## What is Upstash AgentKit?
 
 [Upstash AgentKit](https://github.com/upstash/agentkit) is a set of TypeScript packages that give AI agents long-term memory, searchable chat history, RAG, tool caching, and rate limiting, all stored in Upstash Redis. It ships adapters for the Vercel AI SDK and for Eve, Vercel's agent framework.
 
-The search-based features (memory recall, chat history search, RAG) run on [Upstash Redis Search](https://upstash.com/docs/redis/search/introduction) and its smart fuzzy matching, so RAG works without a separate vector database. Your agent's state and its search index stay in the same Redis database.
+The search-based features (memory recall, chat history search, RAG) run on [Upstash Redis Search](https://upstash.com/docs/redis/search/introduction). Memory recall is [hybrid search](https://upstash.com/docs/redis/search/hybrid-search): it finds memories by keyword and by meaning, and Redis computes the embeddings itself. You need no embedding model and no separate vector database. Your agent's state and its search index stay in the same Redis database.
 
 Every primitive follows the same pattern: you call one factory function, it defaults to reading your Redis credentials from environment variables, and it creates its search index on first use.
 
 ![](https://cdn.bydefault.so/drawing-Ld1jsyrp77uEcRb_SLXDC.png)
+
+## Which AgentKit is this?
+
+Several products share the name AgentKit, and they have nothing to do with each other. This article covers the Upstash one.
+
+| Product | What it is |
+| --- | --- |
+| Upstash AgentKit | TypeScript library: Redis-backed memory, chat history, RAG, caching, and rate limiting for agents |
+| OpenAI AgentKit | Visual agent builder platform, announced at DevDay 2025 |
+| [Coinbase AgentKit](https://github.com/coinbase/agentkit) | Toolkit that gives agents an onchain wallet |
+| [Inngest AgentKit](https://agentkit.inngest.com) | Framework for orchestrating multi-agent workflows |
 
 ## The four packages
 
@@ -26,7 +38,7 @@ AgentKit is [four npm packages](https://github.com/upstash/agentkit). You instal
 | `@upstash/agentkit-eve` | Adapter for Eve, as per-file building blocks |
 | `@upstash/agentkit-eve-extension` | The same features as one mountable Eve extension file |
 
-The [AI SDK adapter](https://upstash.com/docs/redis/sdks/agentkit/ai-sdk) exposes five imports: createChatHistory, createMemoryTools, createSearchTools, createRateLimit, and cachedTools. Each one plugs into generateText or streamText. The Redis client defaults to Redis.fromEnv(), so with UPSTASH\_REDIS\_REST\_URL and UPSTASH\_REDIS\_REST\_TOKEN set, you import from this one package and nothing else.
+The [AI SDK adapter](https://upstash.com/docs/redis/sdks/agentkit/ai-sdk) exposes six imports: createChatHistory, createAgentMemory, createMemoryTools, createSearchTools, createRateLimit, and cachedTools. Each one plugs into generateText or streamText. The Redis client defaults to Redis.fromEnv(), so with UPSTASH\_REDIS\_REST\_URL and UPSTASH\_REDIS\_REST\_TOKEN set, you import from this one package and nothing else.
 
 ```bash
 npm install @upstash/agentkit-ai-sdk @upstash/redis ai
@@ -75,7 +87,9 @@ Each chat is stored at `agentkit:chat:<userId>:<sessionId>`, so two users can ne
 
 ## Long-term memory as tools
 
-createMemoryTools gives the model two tools, recall\_memory and save\_memory, so the model itself decides what to remember about a user and when to look it up. Memories are stored per user at `agentkit:memory:<userId>:<id>` and recalled with fuzzy search.
+createMemoryTools gives the model two tools, recall\_memory and save\_memory, so the model itself decides what to remember about a user and when to look it up. Memories are stored per user at `agentkit:memory:<userId>:<id>` and recalled with hybrid search, so "dietary restrictions" finds "The user is vegetarian." even though they share no words.
+
+To add the matching memories to the prompt before each call, without waiting for the model to call a tool, use [`createAgentMemory`](https://upstash.com/kb/vercel-ai-sdk-memory-redis). It gives the model the same two tools and adds automatic recall.
 
 ```ts
 import { createMemoryTools } from "@upstash/agentkit-ai-sdk";
@@ -86,7 +100,7 @@ const tools = createMemoryTools({ userId });
 await generateText({ model, tools, stopWhen: stepCountIs(5), prompt: "What do you know about me?" });
 ```
 
-You can tune topK (how many memories a recall returns) and minScore (a relevance floor based on BM25, the classic keyword-ranking function), or rename the tools with recallToolName and saveToolName.
+You can tune `topK`, the number of memories a recall returns, or rename the tools with `recallToolName` and `saveToolName`. Setting `minScore` switches recall to keyword matches above that BM25 score, the classic keyword-ranking function.
 
 ## RAG without a vector database
 
@@ -175,7 +189,7 @@ import { s } from "@upstash/redis";
 import agentkit from "@upstash/agentkit-eve-extension";
 
 export default agentkit({
-  memory: { topK: 5, minScore: 1 },
+  memory: { topK: 5 },
   chatHistory: { ttlSeconds: 60 * 60 * 24 * 30 },
   search: {
     schema: s.object({ title: s.string(), author: s.string().noTokenize(), year: s.number() }),
@@ -242,9 +256,7 @@ AgentKit itself is MIT-licensed and free. You pay for the Redis database behind 
 
 See the [current Upstash Redis pricing](https://upstash.com/pricing/redis) for plan limits and prices.
 
-*Upstash Redis pricing plans*
-
-The free tier allows one Redis Search index per database, and chat history, agent memory, and each search-tools schema create their own index. Combining several AgentKit features on one free database can hit that limit, while pay-as-you-go allows ten indexes.
+The free tier allows one Redis Search index per database, and with default settings chat history and agent memory share one. Each search-tools schema creates its own index, so adding RAG over your own documents needs a plan with more indexes. Pay-as-you-go allows ten.
 
 ## Where to start
 
