@@ -1,0 +1,124 @@
+---
+authors: [ozan]
+slug: how-we-scaled-upstash-support-part-2
+tags: [box, redis, search, context7, ai, agents]
+title: "How We Scaled Upstash Support, Part 2: The Chatbot"
+description: Since July 10, a chatbot answers Upstash support tickets with no human in the loop. This post covers the console guide generated from code, and the checks that decide when a draft may be sent unread.
+---
+
+Since July 10, a chatbot answers Upstash support tickets with no human in the loop. It has answered about a third of the tickets that came in since then, and in nine out of ten of those no teammate had to step in. When a conversation is not one it should handle, it hands it to a human.
+
+![](https://cdn.bydefault.so/image-dYVahhWpzh1YFG3PV-a-s.png)
+
+*Share of each month's support tickets in 2026, by who answered them. The bot went live on July 10. Since then it has resolved between 23 and 33 percent of each month's tickets alone.*
+
+The bot works only in chat, and there it resolves four in ten conversations on its own. When a teammate does take over, it is mostly because the bot handed the conversation over itself: the customer asked for a person, or the conversation moved to something the bot is not allowed to answer.
+
+Customer ratings stayed where they were. Before the bot, 87% of rated conversations got 4 or 5 out of 5. In the five months since, 90% did.
+
+![](https://cdn.bydefault.so/image-ZY9wrmFX9ZL8oFrvxA6Ek.png)
+
+*Share of each month's rated conversations in 2026 that customers scored 4 or 5 out of 5. The bot went live on July 10. Conversations it resolved alone are rated a few points below the ones a teammate answered.*
+
+This is the second post in a series on how we scaled Upstash support. The [first post](https://upstash.com/blog/how-we-scaled-upstash-support) followed **support7**, our internal support tool, from replies written by hand to a drafted reply waiting for every open ticket, built on a knowledge base that support7 distills from our own answers and keeps current. Through all of that, a teammate still read every draft before it went out.
+
+This post is about what it took to drop that last step for some tickets. Very little of it was making the bot smarter. It took one more source of knowledge, a guide to the Upstash Console that is generated from the console's own code, and a set of checks that decide when a draft may be sent unread.
+
+## The Console, documented from its own source code
+
+Two sources were now solid: the knowledge base for anything we had ever answered, and Context7 for the documentation. A large category of questions fit neither.
+
+The support chat bubble sits inside the Upstash Console, so people ask it the natural thing: where is this setting, how do I do that. Tickets are a weak source for those answers. A click path from a conversation eight months ago describes a console that no longer exists.
+
+The console does have a source that is always right: its code. So we built a second knowledge base, the **console guide**, and this one does not come from conversations. We gave coding agents the console's repository and a recipe to follow for each product area:
+
+1. **Map it from the code.** List every route, tab, action and label. The code is authoritative for what exists and what it is called.
+2. **Confirm it in the live console.** Drive a real browser session, signed in to a test account, and check the rendered labels and click paths.
+3. **Write the entry**, with concepts and limits cross-checked against the public docs: a search card, plus an answer structured as what it is, where it is, the steps, and the gotchas.
+
+The first full pass covered 12 product areas. The entries are stored like the main knowledge base: cards in an Upstash Search index, full entries in Upstash Redis.
+
+The console changes constantly, so the guide is checked against the code again every week. In the first four weeks after it shipped, a good number of the source files behind our entries were modified. A static guide would have been wrong within a month.
+
+![](https://cdn.bydefault.so/zDwoFmtOEDVhZI4AsbQMP.png)
+
+*The console guide is built from the console's own code and checked again every week: a diff of the repository flags every entry that cites a changed file.*
+
+## And then, the chatbot
+
+We now had three sources we trusted, and a clear order between them. The console guide wins on anything about the console. Current documentation wins on limits, prices and API details. The knowledge base wins on everything else. Past conversations never win.
+
+That made us comfortable, finally, with letting some replies go out with no human in the loop.
+
+The most useful decision we made was not to build a chatbot. There is no separate bot brain and no second prompt that writes bot answers. The bot sends the **same draft** a teammate would have seen for that ticket. All the new work went into deciding when a draft may go out unreviewed. That decision has three parts, and only one of them is an LLM.
+
+**Eligibility is code.** A few fixed conditions on the conversation itself, such as which channel it came through, who spoke last and whether a teammate is already involved, decide whether the bot may look at it at all. No model is asked.
+
+**The lane is an LLM's call.** A judge model reads the conversation and the draft, and classifies the situation into exactly one **lane** from a fixed list. It never decides what to do. It only says which lane this is.
+
+**Grounding is code again.** In a lane where the bot may answer, the draft must cite at least one source, and every source it cites must be one of the three trusted ones. A draft that leans on an old conversation is not eligible.
+
+![](https://cdn.bydefault.so/kFrekRiWRBZJ-YJBmh0r7.png)
+
+*Three checks stand between a draft and an unreviewed send, and only the middle one is an LLM.*
+
+Each lane has a fixed outcome, set in code. In some lanes, such as a how-to question about the console, the bot answers. In the others, such as billing or an incident, it stays silent or hands the conversation to a teammate.
+
+A few rules turned out to matter more than we expected:
+
+- **On a new ticket, answer or stay silent.** A bot whose only message is "a teammate will be with you shortly" is noise. The ticket is already in the human queue.
+- **Once it has answered, never go quiet.** If the conversation leaves its lanes, the bot says so, hands over, and assigns a teammate.
+- **A human touch ends its involvement** in that conversation for good.
+- **It says what it is.** Every generated answer ends with a note that it comes from an automated assistant that can get things wrong, and an offer to hand over to a human.
+
+Before any of this went live, the bot ran in dry-run mode on real traffic, with every decision and would-be reply logged to a dashboard and nothing sent. That surfaced problems no test had. Intercom, for example, reports "no teammate has replied yet" as a null timestamp rather than a missing field, so in the first dry run not a single ticket qualified.
+
+The last rule in the judge's instructions is the whole policy in one sentence: *Silence is always safe; a wrong reply is not.*
+
+## Five months in
+
+The two charts at the top of this post are what came out of it. From July 10 to the end of November the bot answered 32% of our tickets. It resolved about 30% alone, and in the other 3% a teammate took over.
+
+"Resolved alone" deserves a plain definition. It means the conversation ended without a reply from a teammate. In most of those conversations the bot answered once, the customer did not write again, and we closed the ticket a few days later. Silence is not proof that an answer worked, so we also look at how customers rate their conversations:
+
+|  | Rated 4 or 5 out of 5 |
+| --- | --- |
+| Before the bot, March to June | 87% |
+| With the bot, July to November | 90% |
+| of which resolved by the bot alone | 87% |
+| of which answered by a teammate | 91% |
+
+Ratings did not drop after the bot went live. Conversations the bot resolved alone are rated a few points below the ones a teammate answered. Few customers leave a rating, so that is a reason to keep watching, not a conclusion.
+
+## Where it all runs
+
+For a system with this many moving parts, the infrastructure is small.
+
+support7 is one Next.js app on a single [Upstash Box](https://upstash.com/docs/box/overall/quickstart). A Box is a sandboxed cloud computer, mostly used to give AI agents a machine of their own. We use one as a plain always-on server: the Small size, [keep-alive](https://upstash.com/docs/box/overall/keep-alive) on so it never sleeps, a public URL in front.
+
+Everything scheduled runs inside that one process as a timer loop: drafting a reply for every open ticket, the hourly indexing and distillation of closed tickets, and several more. A small Box is enough because the app is almost entirely I/O. The searching happens in Upstash Search and Redis, the thinking happens in the models, and the Box mostly waits on both.
+
+| Product | What it does in support7 |
+| --- | --- |
+| [Upstash Box](https://upstash.com/docs/box/overall/quickstart) | Hosts the app and all of its background loops, always on |
+| [Upstash Redis](https://upstash.com/docs/redis/overall/getstarted) | All state: the ticket cache, every draft, knowledge base articles as JSON, the review queue, job queues, bot state, locks |
+| Upstash Search | Semantic retrieval with reranking over Q&A pairs from past tickets, knowledge base cards and console guide cards |
+| [Upstash Redis Search](https://upstash.com/docs/redis/search/introduction) | Full-text index over the knowledge base articles: phrase and regex search with highlights, used to keep the articles consistent |
+| [Context7](https://context7.com/) | Current documentation for every Upstash product, fetched while a draft is written |
+
+Two of these rows are search, on purpose. Upstash Search finds the right articles by meaning, and Redis Search, which is part of Upstash Redis, finds exact text inside them. The first post explains why we keep both. The plan is to bring both into Redis, which a later post will cover.
+
+## What we would tell another support team
+
+- **Start with drafts, not with a bot.** A year of approving drafts is what showed us where our context was wrong. The bot came last, and it reused everything.
+- **Where code is the source of truth, generate from code**, and re-check whenever the code changes.
+- **Grant autonomy by lane, and gate it on provenance.** Decide in code which categories a bot may answer and which sources an answer may rest on. Let the model classify. Do not let it decide.
+
+## Next in this series
+
+The [first post](https://upstash.com/blog/how-we-scaled-upstash-support) covers the knowledge base behind these drafts. support7 keeps changing, and there are two things we want to write about next:
+
+- **Moving the knowledge base from Upstash Search to Redis hybrid search**, which would put the articles and both kinds of search in the same database.
+- **Beyond the chatbot: the support assistant.** support7 now exposes its tickets, drafts and knowledge base to other agents over MCP, and more of our daily support work happens by talking to an assistant instead of opening a dashboard.
+
+If you are building something similar and want to compare notes, we would love to hear from you.
