@@ -4,6 +4,7 @@ slug: upstash-redis-vs-valkey
 authors: [arda]
 tags: [redis]
 description: "The 2026 Upstash Redis vs. Valkey comparison. The fork, the hosting options, architecture, pricing and when to pick which."
+updated: "2026-12-25"
 ---
 
 <Summary>
@@ -129,7 +130,7 @@ The other thing the unit prices hide is the **floor**: ElastiCache serverless me
 **Upstash Redis** charges for what you use ([Upstash pricing](https://upstash.com/pricing/redis)):
 
 - *Pay-as-you-go:* **$0.20 per 100K commands** (reads and writes priced the same) + **$0.25/GB-month** storage; bandwidth free; scales to **zero**.
-- *Fixed plans:* flat monthly, no per-command charge: **250MB $10, 1GB $20, 5GB $100, 10GB $200, 50GB $400, 100GB $800**, each up to 10,000 commands/sec.
+- *Fixed plans:* flat monthly, no per-command charge: **250MB $10, 1GB $20, 5GB $100, 10GB $200, 50GB $400, 100GB $800**, with limits from 10,000 commands/sec (250MB) to 40,000 commands/sec (100GB).
 - *Free tier:* 250 MB and 500K commands/month.
 
 One thing the bare node price hides: **every Upstash paid plan already includes replication and automatic failover** ([Upstash replication docs](https://upstash.com/docs/redis/features/replication)): multiple replicas, so if one fails another keeps serving. That makes a single $38 `cache.t4g.medium` and a $20 Upstash plan apples-to-oranges: the lone node is a single point of failure. To match the HA you get on the $20 Upstash database you'd run a node *plus a replica* (~$76/month for `t4g.medium`) and still own the failover configuration yourself.

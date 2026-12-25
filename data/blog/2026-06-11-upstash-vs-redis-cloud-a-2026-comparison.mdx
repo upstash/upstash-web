@@ -5,6 +5,7 @@ authors: [josh]
 tags: [redis]
 description: "Upstash vs Redis Cloud in 2026: Latency & performance benchmarks, pros & cons, use cases, pricing comparison"
 publishedAt: "2026-06-11T13:00:00Z"
+updated: "2026-12-25"
 ---
 
 <Summary>
@@ -54,7 +55,7 @@ The two pricing models barely overlap, so the cheaper option depends on throughp
 | Cheapest unlimited-commands plan | $10/month Fixed 250 MB (no per-command billing) | $5/month Essentials 250 MB (1,000 ops/sec cap) |
 | Fixed/dedicated entry | $10/month for 250 MB | $200/month minimum (Pro) |
 | Modules included | Upstash Search (Rust-based full-text + JSON) | RedisJSON, RediSearch, RedisTimeSeries, RedisBloom on Pro |
-| Max throughput | 16,000 ops/sec, unlimited on Enterprise | 16,000 ops/sec on largest Essentials, unlimited on Pro |
+| Max throughput | 50,000 ops/sec on the largest Fixed plan, unlimited on Enterprise | 16,000 ops/sec on largest Essentials, unlimited on Pro |
 | Ceiling/cap | $360/month per PAYG database or custom budget | None. You pay for what you provision |
 
 Upstash's [March 2025 pricing update](https://upstash.com/blog/redis-new-pricing) bumped the free tier from 10K commands/day to 500K/month and lifted the PAYG storage cap from 10 GB to 100 GB. At 1 GB and 1M commands/month, Upstash is roughly $2.25 vs Redis Cloud Essentials at $22. Upstash is **about 10× cheaper for the most common use cases**.
@@ -242,7 +243,7 @@ The Redis Cloud equivalent uses RediSearch commands (FT.CREATE, FT.SEARCH) throu
 - Better UX across the board, easier to set-up, cleaner dashboard with a visual data browser
 - Easier for agents to use, type-check and understand than Redis Cloud
 - Works in serverless runtimes (Cloudflare Workers, Vercel, Fastly Compute) where Redis Cloud cannot connect
-- Fixed plans from $10/month give you unlimited commands (no per-command billing) up to the 16,000 cmd/sec ceiling
+- Fixed plans from $10/month give you unlimited commands (no per-command billing) up to a ceiling of 10,000 to 50,000 cmd/sec, depending on the plan
 
 ![Upstash Dashboard - Data Browser](https://cdn.contentport.io/chat/Sw016rSl6asUNtj0EpHf3DiBcD0ot3sQ/IRvoIyX6OYBags1qXJVuV.png)
 

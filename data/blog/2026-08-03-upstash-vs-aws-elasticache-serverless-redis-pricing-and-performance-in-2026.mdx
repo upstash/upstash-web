@@ -3,6 +3,7 @@ authors: [josh]
 slug: upstash-vs-aws-elasticache-serverless-redis-pricing-and-performance-2026
 tags: [redis]
 title: "Upstash vs AWS ElastiCache: Serverless Redis Pricing and Performance in 2026"
+updated: "2026-12-25"
 ---
 
 Upstash Redis and AWS ElastiCache both provide managed Redis. Almost everything else is different, e.g. how you connect or the pricing structure. 
@@ -17,7 +18,9 @@ With ElastiCache we pick node types, replica counts, subnets, and security group
 
 ## How much throughput can Upstash Redis handle?
 
-Upstash Redis handles [16,000 commands per second on the Fixed 100GB and 500GB plans](https://upstash.com/pricing/redis). Enterprise plans go [100,000+ commands per second](https://upstash.com/docs/redis/overall/enterprise) with dedicated resources.
+Upstash Redis handles [40,000 commands per second on the Fixed 100GB plan and 50,000 on Fixed 500GB](https://upstash.com/pricing/redis). Enterprise plans go [100,000+ commands per second](https://upstash.com/docs/redis/overall/enterprise) with dedicated resources.
+
+The tests below are from the first version of this post, when the Fixed plans were limited to 10,000 or 16,000 commands per second. The limits were raised in December 2026, after these runs.
 
 I checked the limits from a Node.js client in the same AWS region as the database. Sequential PING commands came back with a median of 1.54 ms. Normal GETs with 32 concurrent workers ran at 4,735 requests per second with a median of 5.89 ms. 
 
@@ -49,12 +52,12 @@ The Fixed plans, which bill a flat monthly price with unlimited commands:
 | Plan | Monthly price | Max data | Monthly bandwidth | Commands/sec |
 | --- | --- | --- | --- | --- |
 | Fixed 250MB | $10 | 250 MB | 50 GB | 10,000 |
-| Fixed 1GB | $20 | 1 GB | 100 GB | 10,000 |
-| Fixed 5GB | $100 | 5 GB | 500 GB | 10,000 |
-| Fixed 10GB | $200 | 10 GB | 1 TB | 10,000 |
-| Fixed 50GB | $400 | 50 GB | 5 TB | 10,000 |
-| Fixed 100GB | $800 | 100 GB | 10 TB | 16,000 |
-| Fixed 500GB | $1,500 | 500 GB | 20 TB | 16,000 |
+| Fixed 1GB | $20 | 1 GB | 100 GB | 15,000 |
+| Fixed 5GB | $100 | 5 GB | 500 GB | 20,000 |
+| Fixed 10GB | $200 | 10 GB | 1 TB | 25,000 |
+| Fixed 50GB | $400 | 50 GB | 5 TB | 30,000 |
+| Fixed 100GB | $800 | 100 GB | 10 TB | 40,000 |
+| Fixed 500GB | $1,500 | 500 GB | 20 TB | 50,000 |
 
 Pay-as-you-go adds $0.25 per GB of storage after the first free GB, and bandwidth is free up to 200 GB a month, then $0.03 per GB. For production guarantees, the Prod Pack add-on ($200 per month per database) brings a [99.99% uptime SLA](https://upstash.com/docs/redis/overall/pricing) (service level agreement), multi-zone high availability, encryption at rest, SOC-2 report access, and Prometheus, Grafana, and Datadog integration. 
 
@@ -114,7 +117,7 @@ The free tiers differ in kind. Upstash's free tier is permanent: 250 MB and 500,
 
 ## Which is cheaper at high, steady traffic?
 
-ElastiCache node pricing ignores command volume, so an in-VPC app using 100 million commands a month through one node is still billed at the flat node price. Upstash Fixed plans are flat too: $20 a month covers unlimited commands at up to 10,000 per second.
+ElastiCache node pricing ignores command volume, so an in-VPC app using 100 million commands a month through one node is still billed at the flat node price. Upstash Fixed plans are flat too: $20 a month covers unlimited commands at up to 15,000 per second.
 
 | Scenario | ElastiCache | Upstash |
 | --- | --- | --- |
@@ -128,7 +131,7 @@ And t4g nodes are [burstable](https://docs.aws.amazon.com/AmazonElastiCache/late
 
 ElastiCache node pricing is alright when clients already run inside a VPC. If you're already on AWS infrastructure, I think ElastiCache is a good option.
 
-But once the workload is higher or unpredictable, 50,000 requests per second on ElastiCache Serverless would be $915 to $1,359 a month, while Upstash covers 16,000 commands per second and 10 TB of bandwidth for a flat $800 and moves past that on Enterprise.
+But once the workload is higher or unpredictable, 50,000 requests per second on ElastiCache Serverless would be $915 to $1,359 a month, while Upstash covers 40,000 commands per second and 10 TB of bandwidth for a flat $800 and moves past that on Enterprise.
 
 ## Can you reach ElastiCache from a serverless or edge function?
 
@@ -160,7 +163,7 @@ ElastiCache is better when everything runs inside one AWS VPC and you have someo
 | --- | --- | --- |
 | Billing | Per command, or flat $10 to $1,500/month | Per node-hour, or metered Serverless |
 | Idle cost | $0 | $6.13 to $91.25 minimum, depending on engine |
-| Throughput | High sustained, 16,000 commands/sec on Fixed, 100,000+ on dedicated nodes | Also high sustained on dedicated nodes |
+| Throughput | High sustained, up to 50,000 commands/sec on Fixed, 100,000+ on dedicated nodes | Also high sustained on dedicated nodes |
 | Access | HTTPS from anywhere, plus TCP | TCP inside your VPC |
 | Free tier | 250 MB, 500K commands/month, permanent | $100 to $200 in credits |
 | Global replication | Read regions picked from 18 regions, no fixed limit | Active-passive, 2 secondary regions max |
