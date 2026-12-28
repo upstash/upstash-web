@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+// Different spellings of the same stack would show up as separate filters
+const stackAliases: Record<string, string> = {
+  Sveltekit: "SvelteKit",
+  Typescript: "TypeScript",
+};
+
 const example = z.object({
   id: z.string(),
   githubUrl: z.string(),
@@ -30,6 +36,7 @@ export async function getData(): Promise<Example[]> {
 
     examplesData = data.map((example) => ({
       ...example,
+      stack: example.stack.map((item) => stackAliases[item] ?? item),
       // Turns slash and spaces into dashes
       // Removes all non-word characters
       // "Hello World" -> hello-world
