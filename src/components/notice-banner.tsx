@@ -81,13 +81,13 @@ export const NoticeBanner = () => {
         // Below lg it is a compact pill, not a full-width bar, because the
         // Intercom chat launcher (48px, 20px in) sits in the bottom-right
         // corner. The max width keeps the pill from reaching it.
-        "fixed bottom-[18px] left-3 z-50 flex max-w-[calc(100vw-5.75rem)] items-center gap-3",
+        "fixed bottom-[18px] left-3 z-50 flex max-w-[calc(100vw-5.25rem)] items-center gap-2",
         "rounded-3xl border border-zinc-200 bg-white py-1.5 pl-4 pr-1.5 shadow-lg",
         "text-[13px] leading-[18px] text-zinc-700",
         "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
         // mx-auto rather than left-1/2, so shrink-to-fit gets the whole viewport
         // to measure against and the text stays on one line
-        "lg:inset-x-0 lg:bottom-4 lg:mx-auto lg:w-fit lg:max-w-none",
+        "lg:inset-x-0 lg:bottom-4 lg:gap-3 lg:mx-auto lg:w-fit lg:max-w-none",
       )}
     >
       <p className="lg:hidden">
