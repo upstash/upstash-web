@@ -95,6 +95,10 @@
     {
       "source": "/customers/:slug(humata|tfashion|niftykit)",
       "destination": "/customers"
+    },
+    {
+      "source": "/examples/:slug(contentmoderationwithkafka|getstartedwithnextjsandupstashkafka|githubkafkaconnect|produceandconsumeforaiokafka|kafkaincloudflareworkers|kafkainawslambda|chatapplicationwithnextjsandupstashkafka|collectingreactnativelogstoupstashkafka|streamingtweetstokafka|lambdaexample|benchmarkyourserverlessdatabasewiththundra|backendlesscoinpricelistwithgraphql|nextnetlifystarter|serverlesscloudwithupstash)",
+      "destination": "/examples"
     }
   ]
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HTMLProps } from "react";
 import Container from "../../../components/container";
+import { getLanguageLabel } from "../../../components/example/languages";
 import IconQStash from "../../../components/icon-qstash";
 import IconRedis from "../../../components/icon-redis";
 import { authors } from "../../../utils/authors";
@@ -12,16 +13,6 @@ type Props = {
   params: Promise<{
     slug: string;
   }>;
-};
-
-const LanguagesLabel = {
-  ts: "TypeScript",
-  js: "JavaScript",
-  py: "Python",
-  rs: "Rust",
-  rb: "Ruby",
-  java: "Java",
-  elixir: "Elixir",
 };
 
 export async function generateStaticParams(): Promise<Awaited<Props["params"]>[]> {
@@ -149,18 +140,22 @@ export default async function BlogPage(props: Props) {
 
                 <ExampleMetaRow title="Languages">
                   <>
-                    {example.languages.map((item) => {
-                      return LanguagesLabel[item];
-                    })}
+                    {example.languages
+                      .map((item) => {
+                        return getLanguageLabel(item);
+                      })
+                      .join(", ")}
                   </>
                 </ExampleMetaRow>
 
                 {example.platforms && (
                   <ExampleMetaRow title="Platforms">
                     <>
-                      {example.platforms.map((item) => {
-                        return item;
-                      })}
+                      {example.platforms
+                        .map((item) => {
+                          return item;
+                        })
+                        .join(", ")}
                     </>
                   </ExampleMetaRow>
                 )}

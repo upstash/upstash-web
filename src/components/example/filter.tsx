@@ -6,20 +6,11 @@ import IconRedis from "@/components/icon-redis";
 import cx from "@/utils/cx";
 import * as React from "react";
 import { HTMLProps } from "react";
+import { getLanguageLabel } from "./languages";
 
 export const ProductsLabel = {
   redis: "Redis",
   qstash: "QStash",
-};
-
-const LanguagesLabel = {
-  ts: "TypeScript",
-  js: "JavaScript",
-  py: "Python",
-  rs: "Rust",
-  rb: "Ruby",
-  java: "Java",
-  elixir: "Elixir",
 };
 
 export default function ExampleFilter({
@@ -186,6 +177,8 @@ function ExampleFilterMobile({
                   setSelectedProduct([]);
                   setSelectedUseCase([]);
                   setSelectedStack([]);
+                  setSelectedLanguages([]);
+                  setSelectedPlatforms([]);
                 }}
                 className="ml-auto inline-flex h-5 items-center justify-center rounded-full bg-white/5 px-2 text-sm text-white/40"
               >
@@ -361,7 +354,7 @@ function FormContent({
                     key={key}
                     value={key}
                     checked={selectedLanguages.includes(key)}
-                    label={LanguagesLabel[key]}
+                    label={getLanguageLabel(key)}
                     onChange={(e) => {
                       const { value, checked } = e.target;
                       if (checked) {
