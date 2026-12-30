@@ -87,7 +87,7 @@ export const NoticeBanner = () => {
         "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
         // mx-auto rather than left-1/2, so shrink-to-fit gets the whole viewport
         // to measure against and the text stays on one line
-        "lg:inset-x-0 lg:bottom-4 lg:gap-3 lg:mx-auto lg:w-fit lg:max-w-none",
+        "lg:inset-x-0 lg:bottom-4 lg:mx-auto lg:w-fit lg:max-w-none lg:gap-3",
       )}
     >
       <p className="lg:hidden">
