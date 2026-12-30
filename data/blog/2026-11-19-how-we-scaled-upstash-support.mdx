@@ -10,7 +10,7 @@ A couple of years ago, Upstash support meant a few hundred tickets a month and a
 
 What sits between those two pictures is an internal tool we call **support7**. Nobody designed it up front. It grew one bottleneck at a time: ticket volume crossed some threshold, something that used to work stopped working, and we built the next layer.
 
-This is the first of two posts that walk through those layers in the order we hit them: what broke, what we built, and what we would keep. This first part is about **how we built a support knowledge base that keeps itself correct**. It follows the knowledge behind every draft, from raw ticket history to articles we can trust. The second part is about the chatbot we built on top of it. If you run support for a product that changes quickly, there is a good chance you will hit the same walls in the same order.
+This is the first of two posts that walk through those layers in the order we hit them: what broke, what we built, and what we would keep. This first part is about **how we built a support knowledge base that keeps itself correct**. It follows the knowledge behind every draft, from raw ticket history to articles we can trust. [The second part](/blog/how-we-scaled-upstash-support-part-2) is about the chatbot we built on top of it. If you run support for a product that changes quickly, there is a good chance you will hit the same walls in the same order.
 
 It is also, almost by accident, a tour of our own products. support7 runs on an [Upstash Box](https://upstash.com/docs/box/overall/quickstart), which the second post covers, and keeps its state in [Upstash Redis](https://upstash.com/docs/redis/overall/getstarted). It searches by meaning with [Upstash Search](https://upstash.com/docs/search/overall/whatisupstashsearch) and by exact text with [Redis Search](https://upstash.com/docs/redis/search/introduction), which is part of Upstash Redis. Its first version used [Upstash Vector](https://upstash.com/docs/vector/overall/whatisvector). [Context7](https://context7.com) supplies live documentation. Each one was pulled in because it was the shortest way past a specific problem, and we will point out where.
 
@@ -168,7 +168,7 @@ Three of these rows are search, and each was the right tool for its stage. Upsta
 
 ## Next in this series
 
-The second post picks up where this one ends. It covers a guide to the Upstash Console that is generated from the console's own source code, and the checks that decide when a drafted reply may go out with no human reading it first.
+[The second post](/blog/how-we-scaled-upstash-support-part-2) picks up where this one ends. It covers a guide to the Upstash Console that is generated from the console's own source code, and the checks that decide when a drafted reply may go out with no human reading it first.
 
 After that, there are two more things we want to write about:
 
