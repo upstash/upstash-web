@@ -78,19 +78,41 @@ export const NoticeBanner = () => {
   return (
     <div
       className={cx(
-        "fixed inset-x-0 bottom-0 z-50 flex w-full items-center justify-between gap-2",
-        "bg-emerald-400 py-2.5 pl-4 text-[13px] text-zinc-950 shadow-lg",
-        // On mobile the banner spans the full width, so the Intercom launcher
-        // (48px, 20px in from the bottom-right corner) sits on top of it.
-        // Reserve that corner so the Accept button is never covered.
-        "pr-20",
+        // Below lg it is a compact pill, not a full-width bar, because the
+        // Intercom chat launcher (48px, 20px in) sits in the bottom-right
+        // corner. The max width keeps the pill from reaching it.
+        "fixed bottom-[18px] left-3 z-50 flex max-w-[calc(100vw-5.25rem)] items-center gap-2",
+        "rounded-3xl border border-zinc-200 bg-white py-1.5 pl-4 pr-1.5 shadow-lg",
+        "text-[13px] leading-[18px] text-zinc-700",
+        "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300",
         // mx-auto rather than left-1/2, so shrink-to-fit gets the whole viewport
         // to measure against and the text stays on one line
-        "md:bottom-4 md:mx-auto md:w-fit md:max-w-[min(94vw,880px)]",
-        "md:rounded-3xl md:py-1.5 md:pr-1.5",
+        "lg:inset-x-0 lg:bottom-4 lg:mx-auto lg:w-fit lg:max-w-none lg:gap-3",
       )}
     >
-      <p className="leading-snug">
+      <p className="lg:hidden">
+        {showCookies ? (
+          <>
+            We use cookies.
+            <br />
+            {showTerms ? (
+              <>
+                <PolicyLink href="/trust/privacy.pdf">Privacy</PolicyLink>,{" "}
+                <PolicyLink href="/trust/terms.pdf">updated Terms</PolicyLink>
+              </>
+            ) : (
+              <PolicyLink href="/trust/privacy.pdf">Privacy policy</PolicyLink>
+            )}
+          </>
+        ) : (
+          <>
+            We updated our
+            <br />
+            <PolicyLink href="/trust/terms.pdf">Terms of Service</PolicyLink>
+          </>
+        )}
+      </p>
+      <p className="hidden lg:block">
         {showCookies && showTerms ? (
           // Folded into one sentence so the banner stays a single line:
           // "updated" carries the terms notice.
@@ -122,7 +144,7 @@ export const NoticeBanner = () => {
               grantAnalyticsConsent();
               acknowledgeTerms();
             }}
-            className="rounded-full bg-white px-3 py-1 text-xs font-medium leading-5 transition-colors hover:bg-zinc-100"
+            className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-medium leading-5 text-white transition-colors hover:bg-emerald-700 dark:bg-emerald-400 dark:text-zinc-950 dark:hover:bg-emerald-300"
           >
             Accept
           </button>
@@ -133,7 +155,7 @@ export const NoticeBanner = () => {
             setClosed(true);
           }}
           aria-label="Dismiss"
-          className="flex size-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-emerald-500"
+          className="flex size-7 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800"
         >
           <IconX size={15} strokeWidth={2} />
         </button>
